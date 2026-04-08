@@ -10,14 +10,6 @@
     }
   },
   "extensions": {
-    "durableTask": {
-      "hubName": "ConciliatorHub",
-      "storageProvider": {
-        "type": "azure-storage"
-      },
-      "maxConcurrentActivityFunctions": 10,
-      "maxConcurrentOrchestratorFunctions": 5
-    },
     "queues": {
       "maxPollingInterval": "00:00:02",
       "visibilityTimeout": "00:05:00",
