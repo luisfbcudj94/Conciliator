@@ -1,0 +1,58 @@
+<div class="d-flex">
+  <!-- Sidebar -->
+  <aside class="sidebar d-flex flex-column" [class.collapsed]="sidebarCollapsed">
+    <div class="d-flex align-items-center justify-content-between px-3 py-3 border-bottom">
+      @if (!sidebarCollapsed) {
+        <span class="fw-bold fs-5 text-primary">Conciliator</span>
+      }
+      <button class="btn btn-sm btn-light" (click)="toggleSidebar()">
+        <i class="bi" [class.bi-chevron-left]="!sidebarCollapsed" [class.bi-chevron-right]="sidebarCollapsed"></i>
+      </button>
+    </div>
+
+    <nav class="flex-grow-1 py-3">
+      @for (item of navItems; track item.path) {
+        <a
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          class="nav-link d-flex align-items-center gap-2 px-3 py-2 mx-2 rounded-2 text-secondary"
+        >
+          <i class="bi {{ item.icon }} fs-5"></i>
+          @if (!sidebarCollapsed) {
+            <span>{{ item.label }}</span>
+          }
+        </a>
+      }
+    </nav>
+
+    <div class="border-top px-3 py-3">
+      @if (!sidebarCollapsed) {
+        <small class="text-muted">v1.0.0</small>
+      }
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="main-content">
+    <router-outlet />
+  </div>
+</div>
+
+<!-- Notification Toasts -->
+<div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1100;">
+  @for (n of notifications.notifications(); track n.id) {
+    <div
+      class="toast show align-items-center border-0"
+      [class.text-bg-success]="n.type === 'success'"
+      [class.text-bg-danger]="n.type === 'error'"
+      [class.text-bg-warning]="n.type === 'warning'"
+      [class.text-bg-info]="n.type === 'info'"
+      role="alert"
+    >
+      <div class="d-flex">
+        <div class="toast-body">{{ n.message }}</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" (click)="notifications.dismiss(n.id)"></button>
+      </div>
+    </div>
+  }
+</div>

@@ -1,0 +1,41 @@
+# Node
+node_modules/
+dist/
+.angular/
+.env
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+packages/
+*.nupkg
+
+# Azure Functions
+# local.settings.json is tracked intentionally for local dev setup
+
+# IDE
+.vs/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Docker volumes
+cosmos-data/
+azurite-data/
+
+# Logs
+*.log
+npm-debug.log*
+backend.log
+backend-error.log
+frontend.log
+frontend-error.log
