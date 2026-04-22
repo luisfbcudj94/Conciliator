@@ -1,0 +1,49 @@
+<footer class="landing-footer">
+  <div class="container">
+    <div class="row g-4 py-5">
+      <div class="col-lg-4">
+        <div class="d-flex align-items-center gap-2 mb-3">
+          <i class="bi bi-arrow-left-right text-primary fs-4"></i>
+          <span class="fw-bold fs-5">Conciliator</span>
+        </div>
+        <p class="text-secondary small mb-0" style="max-width: 280px;">
+          Enterprise-grade data reconciliation platform. Compare, match, and verify
+          your datasets with confidence.
+        </p>
+      </div>
+
+      <div class="col-sm-6 col-lg-4">
+        <h6 class="fw-bold mb-3">Quick Links</h6>
+        <ul class="list-unstyled mb-0">
+          <li class="mb-2">
+            <a role="button" class="text-secondary text-decoration-none small footer-link" (click)="scrollTo('features')">Features</a>
+          </li>
+          <li class="mb-2">
+            <a role="button" class="text-secondary text-decoration-none small footer-link" (click)="scrollTo('pricing')">Pricing</a>
+          </li>
+          <li class="mb-2">
+            <a role="button" class="text-secondary text-decoration-none small footer-link" (click)="scrollTo('contact')">Contact</a>
+          </li>
+          <li>
+            <a routerLink="/app/dashboard" class="text-secondary text-decoration-none small footer-link">Go to App</a>
+          </li>
+        </ul>
+      </div>
+
+      <div class="col-sm-6 col-lg-4">
+        <h6 class="fw-bold mb-3">Legal</h6>
+        <ul class="list-unstyled mb-0">
+          <li class="mb-2">
+            <a href="#" class="text-secondary text-decoration-none small footer-link">Privacy Policy</a>
+          </li>
+          <li>
+            <a href="#" class="text-secondary text-decoration-none small footer-link">Terms of Service</a>
+          </li>
+        </ul>
+      </div>
+    </div>
+    <div class="border-top py-3 text-center">
+      <small class="text-muted">&copy; {{ year }} Conciliator. All rights reserved.</small>
+    </div>
+  </div>
+</footer>

@@ -30,18 +30,38 @@ public class CosmosDbContext
 
         _database = await _client.CreateDatabaseIfNotExistsAsync(_databaseId);
 
-        await _database.CreateContainerIfNotExistsAsync(
-            new ContainerProperties("reconciliation-jobs", "/id") { DefaultTimeToLive = -1 });
+        var containers = new (string Name, string PartitionKey)[]
+        {
+            ("reconciliation-jobs", "/tenantId"),
+            ("rules", "/tenantId"),
+            ("file-metadata", "/tenantId"),
+            ("matches", "/jobId"),
+            ("tenants", "/tenantId"),
+            ("tenant-users", "/tenantId"),
+            ("usage", "/tenantId"),
+            ("audit-log", "/tenantId"),
+            ("api-keys", "/tenantId"),
+            ("scheduled-jobs", "/tenantId"),
+            ("playbooks", "/tenantId"),
+        };
 
-        await _database.CreateContainerIfNotExistsAsync(
-            new ContainerProperties("matches", "/jobId") { DefaultTimeToLive = -1 });
+        foreach (var (name, pk) in containers)
+        {
+            try
+            {
+                await _database.CreateContainerIfNotExistsAsync(
+                    new ContainerProperties(name, pk) { DefaultTimeToLive = -1 });
+            }
+            catch (ArgumentException ex) when (ex.Message.Contains("partition key path"))
+            {
+                // Container exists with different partition key — drop and recreate
+                _logger.LogWarning("Container '{Container}' has incompatible partition key. Recreating...", name);
+                try { await _database.GetContainer(name).DeleteContainerAsync(); } catch { }
+                await _database.CreateContainerIfNotExistsAsync(
+                    new ContainerProperties(name, pk) { DefaultTimeToLive = -1 });
+            }
+        }
 
-        await _database.CreateContainerIfNotExistsAsync(
-            new ContainerProperties("rules", "/id") { DefaultTimeToLive = -1 });
-
-        await _database.CreateContainerIfNotExistsAsync(
-            new ContainerProperties("file-metadata", "/jobId") { DefaultTimeToLive = -1 });
-
-        _logger.LogInformation("Cosmos DB initialization complete");
+        _logger.LogInformation("Cosmos DB initialization complete ({Count} containers)", containers.Length);
     }
 }

@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { Observable, interval, switchMap, takeWhile, shareReplay } from 'rxjs';
+import { Observable, EMPTY, interval, switchMap, takeWhile, shareReplay, catchError } from 'rxjs';
 import { ApiService } from './api.service';
 import { environment } from '../../../environments/environment';
 
@@ -20,7 +20,12 @@ export class PollingService {
 
   pollJobStatus(jobId: string): Observable<JobStatus> {
     return interval(environment.pollingIntervalMs).pipe(
-      switchMap(() => this.api.get<JobStatus>(`reconciliation/${jobId}/status`)),
+      switchMap(() =>
+        this.api.get<JobStatus>(`reconciliation/${jobId}/status`).pipe(
+          // Keep polling even if one request fails (e.g., transient backend timeout).
+          catchError(() => EMPTY)
+        )
+      ),
       takeWhile(status => status.state !== 'Completed' && status.state !== 'Failed', true),
       shareReplay(1)
     );

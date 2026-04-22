@@ -1,22 +1,30 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
 using Microsoft.Extensions.Logging;
 using MediatR;
 using Conciliator.Application.Features.Reconciliation;
+using Conciliator.Infrastructure.Auth;
 
 namespace Conciliator.Functions.Endpoints;
 
 public class ReconciliationEndpoints
 {
     private readonly IMediator _mediator;
+    private readonly TenantContext _tenant;
     private readonly ILogger<ReconciliationEndpoints> _logger;
-    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
 
-    public ReconciliationEndpoints(IMediator mediator, ILogger<ReconciliationEndpoints> logger)
+    public ReconciliationEndpoints(IMediator mediator, TenantContext tenant, ILogger<ReconciliationEndpoints> logger)
     {
         _mediator = mediator;
+        _tenant = tenant;
         _logger = logger;
     }
 
@@ -32,6 +40,9 @@ public class ReconciliationEndpoints
             return badReq;
         }
 
+        // Ensure tenantId from auth context, not from client
+        command = command with { TenantId = _tenant.TenantId };
+
         var job = await _mediator.Send(command);
 
         var response = req.CreateResponse(HttpStatusCode.Accepted);
@@ -44,7 +55,7 @@ public class ReconciliationEndpoints
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "reconciliation/{jobId}/status")] HttpRequestData req,
         string jobId)
     {
-        var job = await _mediator.Send(new GetJobStatusQuery(jobId));
+        var job = await _mediator.Send(new GetJobStatusQuery(_tenant.TenantId, jobId));
 
         var response = req.CreateResponse(HttpStatusCode.OK);
         await response.WriteAsJsonAsync(new
@@ -88,10 +99,32 @@ public class ReconciliationEndpoints
     public async Task<HttpResponseData> GetRecentJobs(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "reconciliation/jobs")] HttpRequestData req)
     {
-        var jobs = await _mediator.Send(new GetRecentJobsQuery());
+        var jobs = await _mediator.Send(new GetRecentJobsQuery(_tenant.TenantId));
+
+        var payload = jobs.Select(job => new
+        {
+            id = job.Id,
+            sourceFileId = job.SourceFileId,
+            targetFileId = job.TargetFileId,
+            sourceFileName = job.SourceFileName,
+            targetFileName = job.TargetFileName,
+            state = job.Status.ToString(),
+            progress = job.Progress,
+            totalChunks = job.TotalChunks,
+            processedChunks = job.ProcessedChunks,
+            totalSourceRecords = job.TotalSourceRecords,
+            totalTargetRecords = job.TotalTargetRecords,
+            matchedCount = job.MatchedCount,
+            unmatchedCount = job.UnmatchedCount,
+            partialMatchCount = job.PartialMatchCount,
+            error = job.Error,
+            createdAt = job.CreatedAt,
+            updatedAt = job.UpdatedAt,
+            completedAt = job.CompletedAt,
+        });
 
         var response = req.CreateResponse(HttpStatusCode.OK);
-        await response.WriteAsJsonAsync(jobs);
+        await response.WriteAsJsonAsync(payload);
         return response;
     }
 }

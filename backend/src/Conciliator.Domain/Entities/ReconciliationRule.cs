@@ -8,6 +8,9 @@ public class ReconciliationRule
     [JsonProperty("id")]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
+    [JsonProperty("tenantId")]
+    public string TenantId { get; set; } = string.Empty;
+
     [JsonProperty("name")]
     public string Name { get; set; } = string.Empty;
 
@@ -37,6 +40,13 @@ public class ReconciliationRule
 
     [JsonProperty("isActive")]
     public bool IsActive { get; set; } = true;
+
+    /// <summary>"key" for join/match rules, "compare" for post-match comparison rules.</summary>
+    [JsonProperty("purpose")]
+    public string Purpose { get; set; } = "key";
+
+    [JsonProperty("caseInsensitive")]
+    public bool CaseInsensitive { get; set; }
 
     [JsonProperty("createdAt")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

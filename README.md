@@ -1,3 +1,163 @@
+# Conciliator — Data Reconciliation SaaS Platform
+
+**Reconcile millions of records in minutes.** Conciliator is a modern, self-service data reconciliation platform that compares two data sources (CSV/XLSX files), identifies matches, partial matches, and unmatched records with configurable rules and intelligent matching.
+
+> Built for finance teams, accountants, e-commerce operators, and anyone who needs to verify that two datasets agree.
+
+---
+
+## 🚀 Quick Start
+
+```powershell
+.\start-no-docker.ps1
+```
+
+Opens at `http://localhost:4200` — no Docker needed.
+
+---
+
+## ✨ Features
+
+### Core Reconciliation
+- **File Upload** — CSV and XLSX up to 150 MB, auto column detection and type inference
+- **4 Match Strategies** — Exact, Fuzzy (Levenshtein), Numeric (tolerance), Pattern (regex)
+- **6 Transformations** — Trim, UpperCase, LowerCase, Replace, Remove, Regex — applied before matching
+- **Case-Insensitive** — Toggle per rule
+- **500K+ Rows** — Parallel chunk processing (10K/chunk)
+- **Real-Time Progress** — Live polling while jobs process
+- **3 Result Types** — Exact Match, Partial Match, Unmatched — with field-level detail
+
+### 📊 Analytics Dashboard
+- KPI cards: jobs, match rate, rows processed, unmatched count
+- Monthly trend chart with direction indicator (improving/declining/stable)
+- Recent jobs quick-access list
+
+### 📋 6 Rule Templates
+1. Commission Reconciliation (CJ/Rakuten/ShareASale)
+2. Bank Reconciliation
+3. AP/AR Reconciliation
+4. Inventory Count
+5. Payment Gateway (Stripe/PayPal)
+6. Insurance Claims
+
+### 📚 Playbooks
+Saved combinations of rules + mappings. Apply to new files with one click.
+
+### 🔑 API Keys
+SHA-256 hashed keys with permissions (Read/Write/Export), rate limits, expiration. Raw key shown once at creation.
+
+### 🔍 Audit Trail
+19 action types tracked. Filter by action, date, resource. 1-year retention.
+
+### 📤 Export
+CSV download filtered by status (All/Exact/Partial/Unmatched).
+
+### ⏰ Scheduled Jobs
+Cron-based recurring reconciliations with last-run tracking.
+
+### 🔔 Notifications
+- **Email** (SendGrid) — completion summaries, failure alerts, threshold warnings
+- **Slack** — rich Block Kit messages
+- **Microsoft Teams** — Adaptive Cards
+- **Webhooks** — HMAC-signed HTTP POST on job events
+- **Threshold Alerts** — match rate below configured %
+
+### 🛡️ PII Data Masking
+Auto-detect emails, SSNs, credit cards, phones, names. 30+ sensitive fields. GDPR/HIPAA/SOC2 ready.
+
+### 🤖 Intelligence
+- **AI Column Mapping** — 4-pass heuristic suggestions with confidence scores
+- **Anomaly Detection** — statistical outliers (3σ)
+- **Data Quality Analysis** — null rates, uniqueness, type consistency
+
+### 💳 Billing (Stripe)
+| Tier | Price | Rows/mo | File Size | Jobs | Users |
+|------|-------|---------|-----------|------|-------|
+| Starter | $49/mo | 100K | 50 MB | 1 | 1 |
+| Pro | $199/mo | 1M | 250 MB | 3 | 5 |
+| Business | $799/mo | 10M | 1 GB | 10 | 25 |
+| Enterprise | Custom | Unlimited | 5 GB | Unlimited | Unlimited |
+
+### 👥 Multi-Tenancy & Auth
+JWT auth (Auth0 ready), full tenant isolation, RBAC (Owner/Admin/Editor/Viewer), dev mode bypass, 14-day free trial.
+
+### ⚙️ Integrations Page
+Configure Slack/Teams webhooks, test connections, PII masking toggle.
+
+---
+
+## 📡 50 API Endpoints
+
+**Files:** upload source, upload target
+**Rules:** CRUD (4)
+**Templates:** list, apply (2)
+**Reconciliation:** start, jobs, status, matches, process, export, cancel, retry (8)
+**Intelligence:** suggest-mappings, analyze, data-quality (3)
+**Analytics:** dashboard, trends (2)
+**Tenant:** provision, me, users, usage (4)
+**Playbooks:** CRUD (4)
+**API Keys:** list, create, revoke (3)
+**Audit:** search (1)
+**Integrations:** chat GET/PUT, chat test, masking GET/PUT (5)
+**Webhooks:** CRUD (3)
+**Notifications:** preferences GET/PUT (2)
+**Scheduled Jobs:** CRUD (4)
+**Billing:** checkout, portal, webhook (3)
+
+---
+
+## 🏗️ Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Frontend | Angular 19, TypeScript 5, Bootstrap 5, Signals, OnPush |
+| Backend | .NET 8, Azure Functions (isolated), C# 13 |
+| Database | Azure Cosmos DB (11 containers) |
+| Storage | Azure Blob Storage |
+| Auth | Auth0 (JWT) |
+| Billing | Stripe |
+| Email | SendGrid |
+| Architecture | Clean Architecture, CQRS (MediatR), DDD |
+
+---
+
+## 🖥️ Local Development
+
+**Prerequisites:** Node.js 18+, .NET 8 SDK, Azure Functions Core Tools v4, Cosmos DB Emulator
+
+```powershell
+.\start-no-docker.ps1    # Starts everything automatically
+```
+
+| Service | Port | Tool |
+|---------|------|------|
+| Angular | 4200 | ng serve |
+| Azure Functions | 7071 | func start |
+| Cosmos DB | 8081 | Windows Emulator |
+| Azurite | 10000 | npm azurite |
+
+---
+
+## 📊 By the Numbers
+
+| Metric | Count |
+|--------|-------|
+| API Endpoints | 50 |
+| Cosmos DB Containers | 11 |
+| Feature Modules | 12 |
+| Sidebar Nav Items | 10 |
+| Rule Templates | 6 |
+| Match Strategies | 4 |
+| Transformations | 6 |
+| Audit Actions | 19 |
+| Domain Entities | 12 |
+| Pricing Tiers | 4 |
+
+---
+
+## 📄 License
+
+Proprietary. All rights reserved.
 # Conciliator
 
 **Plataforma web de conciliación de datos** — Compara y verifica dos fuentes de datos (CSV/XLSX) de manera eficiente, identificando coincidencias, coincidencias parciales y discrepancias.

@@ -1,0 +1,27 @@
+.section-padding {
+  padding: 6rem 0;
+}
+
+.feature-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  transition: all 0.25s ease;
+
+  &:hover {
+    border-color: #2563eb;
+    box-shadow: 0 8px 24px rgba(37, 99, 235, 0.1);
+    transform: translateY(-2px);
+  }
+}
+
+.feature-icon {
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  background: rgba(37, 99, 235, 0.08);
+  color: #2563eb;
+  font-size: 1.5rem;
+}

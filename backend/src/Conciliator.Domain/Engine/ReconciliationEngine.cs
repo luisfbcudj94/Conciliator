@@ -33,9 +33,22 @@ public class ReconciliationEngine : IReconciliationEngine
         var filteredSource = FilterExclusions(sourceRecords, activeRules);
         var filteredTarget = FilterExclusions(targetRecords, activeRules);
 
+        // For large datasets, use exact rules as anchors to drastically reduce candidate scans.
+        var exactRules = activeRules.Where(IsAnchorRule).ToList();
+        var anchorRule = exactRules.FirstOrDefault();
+        Dictionary<string, List<DataRecord>>? targetIndex = null;
+        if (anchorRule is not null)
+        {
+            targetIndex = BuildTargetIndex(filteredTarget, anchorRule);
+        }
+
         foreach (var source in filteredSource)
         {
-            var bestMatch = FindBestMatch(source, filteredTarget, activeRules, matchedTargetIds);
+            var candidates = targetIndex is null || anchorRule is null
+                ? filteredTarget
+                : GetAnchorCandidates(source, anchorRule, exactRules, targetIndex);
+
+            var bestMatch = FindBestMatch(source, candidates, activeRules, matchedTargetIds);
 
             if (bestMatch is not null)
             {
@@ -68,12 +81,110 @@ public class ReconciliationEngine : IReconciliationEngine
         return result;
     }
 
+    private static bool IsAnchorRule(ReconciliationRule rule)
+    {
+        return rule.MatchType == Conciliator.Domain.ValueObjects.MatchType.Exact
+            && !string.IsNullOrWhiteSpace(rule.SourceField)
+            && !string.IsNullOrWhiteSpace(rule.TargetField);
+    }
+
+    private Dictionary<string, List<DataRecord>> BuildTargetIndex(List<DataRecord> targets, ReconciliationRule anchorRule)
+    {
+        var comparer = anchorRule.CaseInsensitive ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var index = new Dictionary<string, List<DataRecord>>(comparer);
+
+        foreach (var target in targets)
+        {
+            var transformed = _transformer.Transform(target.GetValue(anchorRule.TargetField), anchorRule.Transformations);
+            var key = transformed?.ToString() ?? string.Empty;
+
+            // Empty keys often create huge low-signal buckets; treat them as no-candidate.
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                continue;
+            }
+
+            if (!index.TryGetValue(key, out var bucket))
+            {
+                bucket = [];
+                index[key] = bucket;
+            }
+
+            bucket.Add(target);
+        }
+
+        return index;
+    }
+
+    private List<DataRecord> GetAnchorCandidates(
+        DataRecord source,
+        ReconciliationRule anchorRule,
+        List<ReconciliationRule> exactRules,
+        Dictionary<string, List<DataRecord>> targetIndex)
+    {
+        var transformed = _transformer.Transform(source.GetValue(anchorRule.SourceField), anchorRule.Transformations);
+        var key = transformed?.ToString() ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return [];
+        }
+
+        if (!targetIndex.TryGetValue(key, out var bucket))
+        {
+            return [];
+        }
+
+        if (exactRules.Count <= 1)
+        {
+            return bucket;
+        }
+
+        return FilterByAdditionalExactRules(source, bucket, exactRules.Skip(1).ToList());
+    }
+
+    private List<DataRecord> FilterByAdditionalExactRules(
+        DataRecord source,
+        List<DataRecord> candidates,
+        List<ReconciliationRule> additionalExactRules)
+    {
+        var sourceValuesByRuleId = additionalExactRules.ToDictionary(
+            rule => rule.Id,
+            rule => _transformer.Transform(source.GetValue(rule.SourceField), rule.Transformations)?.ToString() ?? string.Empty,
+            StringComparer.Ordinal);
+
+        return candidates.Where(target =>
+        {
+            foreach (var rule in additionalExactRules)
+            {
+                var targetValue = _transformer.Transform(target.GetValue(rule.TargetField), rule.Transformations)?.ToString() ?? string.Empty;
+                if (!string.Equals(sourceValuesByRuleId[rule.Id], targetValue, StringComparison.Ordinal))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }).ToList();
+    }
+
     private MatchRecord? FindBestMatch(
         DataRecord source,
         List<DataRecord> targets,
         List<ReconciliationRule> rules,
         HashSet<string> alreadyMatched)
     {
+        // Split rules into key (join) and compare (field-level diff) tiers.
+        var keyRules = rules.Where(r => !string.Equals(r.Purpose, "compare", StringComparison.OrdinalIgnoreCase)).ToList();
+        var compareRules = rules.Where(r => string.Equals(r.Purpose, "compare", StringComparison.OrdinalIgnoreCase)).ToList();
+
+        // If no key rules, treat all rules as key rules (backward compat).
+        if (keyRules.Count == 0)
+        {
+            keyRules = rules;
+            compareRules = [];
+        }
+
         MatchRecord? bestRecord = null;
         decimal bestScore = 0;
 
@@ -82,47 +193,62 @@ public class ReconciliationEngine : IReconciliationEngine
             if (alreadyMatched.Contains(target.Id))
                 continue;
 
-            var allFieldMatches = new List<FieldMatch>();
-            decimal totalScore = 0;
-            int ruleCount = 0;
-            bool allRulesMatch = true;
+            // --- Tier 1: Key rules must ALL match for this target to be a candidate ---
+            var keyFieldMatches = new List<FieldMatch>();
+            bool allKeysMatch = true;
+            decimal keyScore = 0;
 
-            foreach (var rule in rules)
+            foreach (var rule in keyRules)
             {
                 var strategy = _strategyFactory.GetStrategy(rule.MatchType);
                 var matchResult = strategy.Match(source, target, rule, _transformer);
-
-                allFieldMatches.AddRange(matchResult.FieldMatches);
-                totalScore += matchResult.Score;
-                ruleCount++;
-
+                keyFieldMatches.AddRange(matchResult.FieldMatches);
+                keyScore += matchResult.Score;
                 if (!matchResult.IsMatch)
-                    allRulesMatch = false;
+                    allKeysMatch = false;
             }
 
-            var avgScore = ruleCount > 0 ? totalScore / ruleCount : 0;
+            if (!allKeysMatch)
+                continue; // Keys don't match — skip this candidate entirely
 
-            if (avgScore > bestScore)
+            // --- Tier 2: Compare rules evaluated only on key-matched records ---
+            var compareFieldMatches = new List<FieldMatch>();
+            bool allComparesMatch = true;
+            decimal compareScore = 0;
+
+            foreach (var rule in compareRules)
             {
-                bestScore = avgScore;
+                var strategy = _strategyFactory.GetStrategy(rule.MatchType);
+                var matchResult = strategy.Match(source, target, rule, _transformer);
+                compareFieldMatches.AddRange(matchResult.FieldMatches);
+                compareScore += matchResult.Score;
+                if (!matchResult.IsMatch)
+                    allComparesMatch = false;
+            }
 
-                var status = allRulesMatch
+            var totalRuleCount = keyRules.Count + compareRules.Count;
+            var totalScore = totalRuleCount > 0 ? (keyScore + compareScore) / totalRuleCount : 1m;
+
+            if (totalScore > bestScore || bestRecord is null)
+            {
+                bestScore = totalScore;
+
+                // Exact = all keys match AND all comparisons match
+                // Partial = keys match but some comparisons differ
+                var status = allComparesMatch
                     ? MatchStatus.Exact
-                    : avgScore >= 0.5m ? MatchStatus.Partial : MatchStatus.Unmatched;
+                    : MatchStatus.Partial;
 
-                if (status != MatchStatus.Unmatched)
+                bestRecord = new MatchRecord
                 {
-                    bestRecord = new MatchRecord
-                    {
-                        SourceRecordId = source.Id,
-                        TargetRecordId = target.Id,
-                        Status = status,
-                        Score = avgScore,
-                        FieldMatches = allFieldMatches,
-                        AppliedRules = rules.Select(r => r.Id).ToList(),
-                        TargetRecord = target.Fields,
-                    };
-                }
+                    SourceRecordId = source.Id,
+                    TargetRecordId = target.Id,
+                    Status = status,
+                    Score = totalScore,
+                    FieldMatches = [.. keyFieldMatches, .. compareFieldMatches],
+                    AppliedRules = rules.Select(r => r.Id).ToList(),
+                    TargetRecord = target.Fields,
+                };
             }
         }
 

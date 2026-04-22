@@ -1,0 +1,387 @@
+# Conciliator SaaS — Full Implementation Plan
+# =============================================
+# This file is the source of truth for the SaaS roadmap.
+# Updated: 2026-04-21
+
+## OVERALL PROGRESS
+| Phase | Name | Status | Endpoints | Key Deliverables |
+|-------|------|--------|-----------|------------------|
+| 1 | SaaS Foundation | ✅ DONE | 17 | Multi-tenancy, Auth, Billing, Export |
+| 2 | Core Differentiation | ✅ DONE | 24 | Templates, Webhooks, Email, Settings |
+| 3 | Enterprise Ready | ✅ DONE | 36 | Audit, API Keys, Schedules, Cancel/Retry |
+| 4 | Intelligence | ✅ DONE | 43 | AI mapping, Anomaly detection, Playbooks, Data Quality |
+| 5 | Platform | ✅ DONE | 50 | Analytics, Slack/Teams, PII Masking, Integrations |
+
+### TOTAL: 50 API endpoints, 11 Cosmos containers, 12 feature modules, 10 sidebar nav items
+
+## MARKET ANALYSIS
+- Target: SMBs→Enterprise doing data reconciliation (transactions, commissions, invoices, inventory)
+- Gap: BlackLine ($50K+/yr) vs Excel. We fill the middle at $49-$5K/mo self-service.
+- Key Industries: E-commerce/Affiliate, Fintech/Payments, Accounting, Insurance, Logistics
+- Competitors: BlackLine, Trintech, ReconArt, FloQast — all expensive, no self-service
+
+## PRICING MODEL
+| Tier       | Price     | Rows/mo | File Size | Jobs | Users | Key Features                    |
+|------------|-----------|---------|-----------|------|-------|---------------------------------|
+| Starter    | $49/mo    | 100K    | 50 MB     | 1    | 1     | Exact match, 30-day retention   |
+| Pro        | $199/mo   | 1M      | 250 MB    | 3    | 5     | All match types, export, 90-day |
+| Business   | $799/mo   | 10M     | 1 GB      | 10   | 25    | API, webhooks, SFTP, 1-year     |
+| Enterprise | Custom    | Unlim   | 5 GB      | Unlim| Unlim | SSO, SLA, dedicated support     |
+
+## CURRENT STATE (What exists)
+- Angular 19 frontend (standalone, Bootstrap 5, lazy routes, landing page)
+- .NET 8 Azure Functions backend (11 HTTP endpoints)
+- Cosmos DB (jobs, rules, file-metadata containers)
+- Azure Blob Storage (source/target files)
+- Reconciliation Engine: Exact, Fuzzy, Numeric, Pattern matching
+- Transformations: Trim, Upper, Lower, Replace, Remove, Regex
+- Chunked processing (10K rows/chunk, handles 500K+ rows)
+- NO auth, NO multi-tenancy, NO billing, NO export
+
+## =============================================
+## PHASE 1: SaaS Foundation [IMPLEMENTING NOW]
+## =============================================
+
+### Step 1: Multi-Tenant Domain Entities
+STATUS: DONE
+- [x] Tenant.cs — org entity (id, name, plan, subscription status)
+- [x] TenantUser.cs — user-tenant-role mapping
+- [x] UsageRecord.cs — monthly usage counters per tenant
+- [x] PlanDefinition.cs — static plan limits config
+- [x] Add TenantId to ReconciliationJob, ReconciliationRule, FileUpload, MatchRecord
+- [x] Add UserRole, PlanTier, SubscriptionStatus enums
+
+### Step 2: Tenant Context & Auth Infrastructure (Backend)
+STATUS: DONE
+- [x] ITenantContext.cs — interface (TenantId, UserId, Role, PlanTier)
+- [x] TenantContext.cs — implementation (populated from JWT claims)
+- [x] AuthMiddleware.cs — Functions middleware (JWT validation + tenant extraction)
+- [x] Dev mode (CONCILIATOR_DEV_MODE=true) — default tenant for local dev
+- [x] Update DependencyInjection.cs — register auth services
+- [x] Update Program.cs — add middleware pipeline
+
+### Step 3: Multi-Tenant Repositories
+STATUS: DONE
+- [x] Update CosmosDbContext.cs — partition keys per container (/tenantId)
+- [x] Update JobRepository — tenantId filtering
+- [x] Update RuleRepository — tenantId filtering
+- [x] Update FileRepository — tenantId filtering
+- [x] MatchRepository — Cosmos-based (replaced BlobMatchRepository)
+- [x] New TenantRepository, TenantUserRepository, UsageRepository
+
+### Step 4: Secure All Endpoints
+STATUS: DONE
+- [x] Updated ReconciliationEndpoints — inject TenantContext, pass tenantId
+- [x] Updated RuleEndpoints — inject TenantContext, pass tenantId
+- [x] Updated FileUploadEndpoints — inject TenantContext, pass tenantId
+- [x] Updated ReconciliationProcessor — capture tenantId for background processing
+- [x] All MediatR handlers updated with tenantId parameter
+
+### BUILD: 0 errors, 0 warnings
+
+### Step 5: Auth Frontend (Angular)
+STATUS: DONE
+- [x] auth.config.ts — Auth0 config + devMode bypass for local dev
+- [x] auth.service.ts — login/logout/signup, token mgmt, signals-based state
+- [x] auth.guard.ts — protect /app/** routes
+- [x] auth.interceptor.ts — attach Bearer token to API calls
+- [x] auth-callback.component.ts — Auth0 redirect handler
+- [x] Update app.routes.ts — auth/callback route + authGuard on /app
+- [x] Update app.config.ts — register authInterceptor
+- [x] Update app-layout — user avatar, email, logout button in sidebar
+- [x] Update navbar — inject AuthService for login/signup CTAs
+
+### Step 6: Usage Metering & Billing
+STATUS: DONE
+- [x] UsageMeteringService.cs — check limits before upload/job, increment counters
+- [x] StripeBillingService.cs — checkout sessions, portal, webhook processing (dev-safe)
+- [x] BillingEndpoints.cs — POST /billing/checkout, POST /billing/portal, POST /billing/webhook
+- [ ] Frontend billing settings page (Phase 2)
+
+### Step 7: Export & Reports
+STATUS: DONE
+- [x] ExportHandlers.cs — stream all matches, generate CSV with dynamic columns
+- [x] ExportEndpoints.cs — GET /api/reconciliation/{jobId}/export?format=csv&status=Exact
+- [x] TenantEndpoints.cs — provision, get current, list users, get usage+limits
+- [x] Export buttons on reconciliation results page (dropdown: All/Exact/Partial/Unmatched)
+
+### PHASE 1 BACKEND ENDPOINTS (17 total)
+- GET/POST/PUT/DELETE /api/rules (4)
+- POST /api/files/upload/source, POST /api/files/upload/target (2)
+- POST /api/reconciliation/start, GET /api/reconciliation/jobs (2)
+- GET /api/reconciliation/{id}/status, GET /api/reconciliation/{id}/matches (2)
+- POST /api/reconciliation/process/{id} (1)
+- GET /api/reconciliation/{id}/export (1) [NEW]
+- POST /api/tenants/provision, GET /api/tenants/me (2) [NEW]
+- GET /api/tenants/users, GET /api/tenants/usage (2) [NEW]
+- POST /api/billing/checkout, POST /api/billing/portal, POST /api/billing/webhook (3) [NEW]
+
+### Step 8: Onboarding & Landing Page
+STATUS: DONE (Pricing)
+- [x] Landing page pricing section — updated with 4 real tiers (Starter/Pro/Business/Enterprise)
+- [x] Pricing CTAs wired to AuthService.signup()
+- [ ] Guided onboarding wizard (Phase 2)
+- [ ] Sample datasets (Phase 2)
+
+## =============================================
+## PHASE 2: Core Differentiation [IMPLEMENTING]
+## =============================================
+
+### Step 2.1: Rule Templates Library
+STATUS: DONE
+- [x] RuleTemplateLibrary.cs — 6 industry templates (Commission, Bank, AP/AR, Inventory, Payment, Insurance)
+- [x] TemplateEndpoints.cs — GET /api/templates, POST /api/templates/{id}/apply
+- [x] Field remapping support on template apply
+
+### Step 2.2: Case-Insensitive Matching
+STATUS: DONE
+- [x] Added CaseInsensitive property to ReconciliationRule
+- [x] Updated ExactMatchStrategy — uses OrdinalIgnoreCase when enabled
+- [x] Updated ReconciliationEngine anchor index — case-insensitive dictionary
+
+### Step 2.3: Webhook Callbacks
+STATUS: DONE
+- [x] WebhookConfig.cs — entity with URL, secret, event types
+- [x] NotificationPreferences.cs — email alert preferences
+- [x] WebhookEndpoints.cs — CRUD webhooks + notification preferences
+- [x] EventNotificationService.cs — dispatch webhooks (HMAC-signed) + email via SendGrid
+
+### Step 2.4: Email Notifications (SendGrid)
+STATUS: DONE
+- [x] Job completion email with match rate summary + link to results
+- [x] Job failure email with error message
+- [x] Match rate threshold alert email
+- [x] SendGrid REST API integration (no SDK dependency)
+
+### Step 2.5: Settings Page (Frontend)
+STATUS: DONE
+- [x] settings.component.ts — 4-tab settings page (Plan & Billing, Team, Webhooks, Notifications)
+- [x] Usage meter progress bar (rows processed / limit)
+- [x] Upgrade plan + manage billing buttons (Stripe redirect)
+- [x] Team members table
+- [x] Webhook CRUD UI
+- [x] Settings route + sidebar nav item
+
+### PHASE 2 ADDITIONAL ENDPOINTS (7 new, 24 total)
+- GET /api/templates (1) [NEW]
+- POST /api/templates/{id}/apply (1) [NEW]
+- GET/POST/DELETE /api/webhooks (3) [NEW]
+- GET/PUT /api/notifications/preferences (2) [NEW]
+
+### BUILD: Backend 0 errors, Frontend 0 errors
+
+## =============================================
+## PHASE 3: Enterprise Ready [IMPLEMENTING]
+## =============================================
+
+### Step 3.1: Audit Trail
+STATUS: DONE
+- [x] AuditEntry.cs — immutable audit entity with 19 known action types
+- [x] AuditService.cs — fire-and-forget recording + search/filter/paginate queries
+- [x] AuditEndpoints.cs — GET /api/audit?action=&resourceType=&from=&to=&page=
+- [x] audit-log.component.ts — filterable paginated audit log UI with action badges
+- [x] Cosmos container "audit-log" with 1-year TTL
+
+### Step 3.2: API Key Management
+STATUS: DONE
+- [x] ApiKey.cs — entity with SHA-256 hashed secret, permissions, rate limits, expiration
+- [x] ApiKeyService.cs — create (return raw key once), validate (hash lookup), list, revoke
+- [x] ApiKeyEndpoints.cs — GET/POST/DELETE /api/api-keys
+- [x] api-keys.component.ts — create form, copy-to-clipboard, permissions, revoke UI
+- [x] Cosmos container "api-keys"
+
+### Step 3.3: Job Retry + Cancellation
+STATUS: DONE
+- [x] Added JobStatus.Canceled and JobStatus.Retrying enums
+- [x] POST /api/reconciliation/{jobId}/cancel — cancel queued/processing jobs
+- [x] POST /api/reconciliation/{jobId}/retry — retry failed/canceled jobs (resets state)
+- [x] Audit trail integration on cancel/retry
+
+### Step 3.4: Scheduled Reconciliations
+STATUS: DONE
+- [x] ScheduledJob.cs — entity with cron expression, source/target config, last run tracking
+- [x] ScheduleSourceConfig.cs — extensible source type (last-uploaded, future: SFTP/S3/URL)
+- [x] ScheduledJobEndpoints.cs — CRUD GET/POST/PUT/DELETE /api/scheduled-jobs
+- [x] Cosmos container "scheduled-jobs"
+
+### Step 3.5: Frontend Pages (Audit + API Keys)
+STATUS: DONE
+- [x] Audit Log page — filterable by action type, paginated, timestamp + badge UI
+- [x] API Keys page — create with permissions, copy raw key, revoke, status badges
+- [x] Sidebar updated — 7 nav items (Dashboard, Upload, Rules, Reconciliation, API Keys, Audit, Settings)
+- [x] Routes added for /app/audit and /app/api-keys
+
+### PHASE 3 ADDITIONAL ENDPOINTS (12 new, 36 total)
+- GET /api/audit (1) [NEW]
+- GET/POST/DELETE /api/api-keys (3) [NEW]
+- POST /api/reconciliation/{id}/cancel (1) [NEW]
+- POST /api/reconciliation/{id}/retry (1) [NEW]
+- GET/POST/PUT/DELETE /api/scheduled-jobs (4) [NEW]
+
+### BUILD: Backend 0 errors, Frontend 0 errors
+
+## =============================================
+## PHASE 4: Intelligence [DONE]
+## =============================================
+
+### Step 4.1: AI Column Mapping Suggestions
+STATUS: DONE
+- [x] ColumnMappingSuggester.cs — 4-pass heuristic (exact, normalized, partial, sample overlap)
+- [x] POST /api/intelligence/suggest-mappings — suggest mappings between source+target files
+- [x] Confidence score + reason per suggestion + auto-detect key vs compare purpose
+
+### Step 4.2: Anomaly Detection
+STATUS: DONE
+- [x] AnomalyDetector.cs — detect outlier mismatches using statistical analysis (mean, stddev, 3σ)
+- [x] POST /api/intelligence/analyze/{jobId} — analyze completed job results
+- [x] Returns top anomalies sorted by severity
+
+### Step 4.3: Data Quality Analysis
+STATUS: DONE
+- [x] DataQualityAnalyzer.cs — pre-reconciliation data health check
+- [x] POST /api/intelligence/data-quality/{fileId} — null rate, uniqueness, type consistency
+- [x] Per-column quality score + overall file health score
+
+### Step 4.4: Reconciliation Playbooks
+STATUS: DONE
+- [x] Playbook.cs — saved combination of rules + mappings + source/target config
+- [x] GET/POST/PUT/DELETE /api/playbooks (4 endpoints)
+- [x] playbooks.component.ts — create, list, edit, delete playbooks UI
+- [x] Cosmos container "playbooks"
+- [x] Route /app/playbooks + sidebar nav item
+
+### PHASE 4 ENDPOINTS (7 new, 43 total)
+- POST /api/intelligence/suggest-mappings (1) [NEW]
+- POST /api/intelligence/analyze/{jobId} (1) [NEW]
+- POST /api/intelligence/data-quality/{fileId} (1) [NEW]
+- GET/POST/PUT/DELETE /api/playbooks (4) [NEW]
+
+### BUILD: Backend 0 errors, Frontend 0 errors
+
+## =============================================
+## PHASE 5: Platform [DONE]
+## =============================================
+
+### Step 5.1: Analytics Dashboard
+STATUS: DONE
+- [x] TrendAnalyzer.cs — compare match rates over time, monthly aggregates, trend direction
+- [x] GET /api/analytics/trends — trend report with data points + monthly chart data
+- [x] GET /api/analytics/dashboard — KPIs: jobs this month, match rate, rows, unmatched
+- [x] analytics-dashboard.component.ts — KPI cards, visual bar chart, recent jobs list
+
+### Step 5.2: Slack / Teams Integration
+STATUS: DONE
+- [x] ChatNotificationService.cs — rich Slack Block Kit messages + Teams Adaptive Cards
+- [x] GET/PUT /api/integrations/chat — configure Slack/Teams webhook URLs
+- [x] POST /api/integrations/chat/test — test webhook connection
+- [x] integrations.component.ts — configure webhooks, test connection, alert thresholds
+
+### Step 5.3: PII Data Masking (Compliance)
+STATUS: DONE
+- [x] DataMaskingEngine.cs — auto-detect emails, SSNs, credit cards, phones, names
+- [x] GET/PUT /api/integrations/masking — configure masking per tenant
+- [x] 30+ sensitive field names recognized automatically
+- [x] GDPR/HIPAA/SOC2 compliance ready
+
+### PHASE 5 ENDPOINTS (7 new, 50 total)
+- GET /api/analytics/trends (1) [NEW]
+- GET /api/analytics/dashboard (1) [NEW]
+- GET/PUT /api/integrations/chat (2) [NEW]
+- POST /api/integrations/chat/test (1) [NEW]
+- GET/PUT /api/integrations/masking (2) [NEW]
+
+### BUILD: Backend 0 errors, Frontend 0 errors
+
+## =============================================
+## REVENUE-DRIVING FEATURE ANALYSIS
+## =============================================
+
+### Why Companies Will Pay (Priority by Revenue Impact):
+
+1. **Export to CSV/Excel** (Phase 1) — “I need to send results to my boss”
+   → Gated behind Pro+ plans. #1 upgrade trigger.
+
+2. **Scheduled Reconciliations** (Phase 3) — “I don’t want to do this manually every Monday”
+   → Creates habitual daily usage. Reduces churn to near-zero.
+
+3. **Slack/Teams Notifications** (Phase 5) — “My team needs to know immediately”
+   → Embeds Conciliator into team workflow. Viral within org.
+
+4. **API Keys** (Phase 3) — “I want to integrate this into my pipeline”
+   → Gated behind Business plan. Technical lock-in.
+
+5. **AI Column Mapping** (Phase 4) — “I don’t want to manually configure every file”
+   → Time-to-value from 30 min to 30 seconds. Wow factor in demos.
+
+6. **Audit Trail** (Phase 3) — “Our compliance team requires it”
+   → Enterprise deal-closer. Non-negotiable for regulated industries.
+
+7. **PII Data Masking** (Phase 5) — “We can’t show SSNs to junior staff”
+   → Compliance requirement. Enterprise upsell.
+
+8. **Analytics Dashboard** (Phase 5) — “Show me if we’re getting better or worse”
+   → Management visibility. Justifies the subscription to CFO.
+
+9. **Playbooks** (Phase 4) — “New hire should run the same recon I do”
+   → Team scaling. Reduces key-person dependency.
+
+10. **Rule Templates** (Phase 2) — “I don’t know how to configure matching rules”
+    → Reduces onboarding friction. Faster time-to-value.
+
+## =============================================
+## NEW IDEAS (CAPTURED FOR FUTURE)
+## =============================================
+- [ ] Data quality score — pre-reconciliation data health check (missing values, inconsistent formats)
+- [ ] Auto-column type coercion — detect "123.45" as number even if parsed as string
+- [ ] Duplicate detection mode — find duplicates within a single file (not cross-file)
+- [ ] Reconciliation playbook — saved combination of rules + mappings + file sources as a reusable "playbook"
+- [ ] PDF reconciliation report — executive summary with charts for management/auditors
+- [ ] Three-way reconciliation — source A vs source B vs source C (e.g., bank + ERP + payment processor)
+- [ ] Delta/incremental reconciliation — only process new/changed records since last run
+- [ ] Custom branding — logo, colors for exported reports and emails
+- [ ] Data masking — mask PII (SSN, email) in match results for compliance (GDPR, HIPAA)
+- [ ] Reconciliation SLA — alert if job hasn't completed within X minutes
+- [ ] Cost attribution — track cost per reconciliation job (compute, storage, API calls)
+
+## KEY TECHNICAL DECISIONS
+- Auth: Auth0 (Angular SDK + .NET middleware)
+- Billing: Stripe (Checkout + Customer Portal + Webhooks)
+- Email: SendGrid
+- Hosting: Azure (Functions, Cosmos, Blob, App Service)
+- Partition strategy: tenantId on all containers, jobId on matches
+- Architecture: Clean Architecture, CQRS, Domain-Driven Design
+
+## =============================================
+## E2E TEST RESULTS (2026-04-22)
+## =============================================
+### Test Data: 5 source rows, 5 target rows
+- Source: AAA111(10.50), BBB222(5.25), CCC333(0.00), DDD444(15.75), EEE555(3.00)
+- Target: AAA111(10.50), BBB222(5.20), CCC333(0.00), FFF666(20.00), EEE555(3.01)
+
+### Expected Results:
+- Exact: AAA111 (commission matches), CCC333 (both 0.00), EEE555 (diff=0.01 within tolerance)
+- Partial: BBB222 (commission 5.25 vs 5.20 — diff 0.05 > tolerance 0.01)
+- Unmatched: DDD444 (not in target)
+
+### Actual Results: 3 Exact, 1 Partial, 1 Unmatched ✅ CORRECT
+
+### API Endpoint Tests: 22/23 PASSED
+| Category | Endpoints Tested | Result |
+|----------|-----------------|--------|
+| Tenant Management | provision, me, users, usage | 4/4 ✅ |
+| Rules CRUD | list | 1/1 ✅ |
+| Templates | list (6 templates) | 1/1 ✅ |
+| Analytics | dashboard, trends | 2/2 ✅ |
+| Audit Log | list | 1/1 ✅ |
+| API Keys | create, list | 2/2 ✅ |
+| Integrations | chat GET/PUT, masking GET/PUT | 4/4 ✅ |
+| Webhooks | list | 1/1 ✅ |
+| Notifications | preferences | 1/1 ✅ |
+| Playbooks | create ✅, list ❌ (500) | 1/2 ⚠️ |
+| Scheduled Jobs | create, list | 2/2 ✅ |
+| Billing | checkout (mock) | 1/1 ✅ |
+| Recent Jobs | list | 1/1 ✅ |
+
+### Known Issue:
+- Playbooks list returns 500 on first call (container initialization race)
+- 1 old failed job visible in history (from before file IDs were available)

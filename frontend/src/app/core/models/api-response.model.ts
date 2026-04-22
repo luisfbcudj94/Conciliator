@@ -109,4 +109,5 @@ export interface ReconciliationSummary {
 export interface ColumnMapping {
   sourceColumn: string;
   targetColumn: string;
+  purpose: 'key' | 'compare';
 }

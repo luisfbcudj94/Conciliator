@@ -30,7 +30,9 @@ public enum JobStatus
     Queued = 0,
     Processing = 1,
     Completed = 2,
-    Failed = 3
+    Failed = 3,
+    Canceled = 4,
+    Retrying = 5
 }
 
 public enum DataType
@@ -39,4 +41,29 @@ public enum DataType
     Number = 1,
     Date = 2,
     Boolean = 3
+}
+
+public enum UserRole
+{
+    Owner = 0,
+    Admin = 1,
+    Editor = 2,
+    Viewer = 3
+}
+
+public enum PlanTier
+{
+    Starter = 0,
+    Pro = 1,
+    Business = 2,
+    Enterprise = 3
+}
+
+public enum SubscriptionStatus
+{
+    Trialing = 0,
+    Active = 1,
+    PastDue = 2,
+    Canceled = 3,
+    Expired = 4
 }

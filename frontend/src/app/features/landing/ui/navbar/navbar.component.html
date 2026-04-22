@@ -1,0 +1,22 @@
+<nav class="navbar navbar-expand-lg fixed-top" [class.navbar-scrolled]="scrolled()">
+  <div class="container">
+    <a class="navbar-brand fw-bold fs-4 text-primary" routerLink="/">
+      <i class="bi bi-arrow-left-right me-2"></i>Conciliator
+    </a>
+
+    <button class="navbar-toggler border-0" type="button" (click)="toggleMobile()" aria-label="Toggle navigation">
+      <i class="bi" [class.bi-list]="!mobileMenuOpen()" [class.bi-x-lg]="mobileMenuOpen()"></i>
+    </button>
+
+    <div class="collapse navbar-collapse" [class.show]="mobileMenuOpen()">
+      <ul class="navbar-nav mx-auto gap-1">
+        @for (link of navLinks; track link.fragment) {
+          <li class="nav-item">
+            <a class="nav-link" role="button" (click)="scrollTo(link.fragment)">{{ link.label }}</a>
+          </li>
+        }
+      </ul>
+      <a routerLink="/app/dashboard" class="btn btn-primary btn-sm px-4">Try It Free</a>
+    </div>
+  </div>
+</nav>

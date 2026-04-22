@@ -1,0 +1,20 @@
+.section-padding {
+  padding: 6rem 0;
+}
+
+.pricing-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  position: relative;
+  transition: all 0.25s ease;
+
+  &:hover {
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    transform: translateY(-2px);
+  }
+
+  &.pricing-highlight {
+    border-color: #2563eb;
+    box-shadow: 0 8px 32px rgba(37, 99, 235, 0.15);
+  }
+}

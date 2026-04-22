@@ -8,6 +8,9 @@ public class MatchRecord
     [JsonProperty("id")]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
+    [JsonProperty("tenantId")]
+    public string TenantId { get; set; } = string.Empty;
+
     [JsonProperty("jobId")]
     public string JobId { get; set; } = string.Empty;
 

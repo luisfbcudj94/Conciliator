@@ -72,6 +72,11 @@ $progress-border-radius: 1rem;
 @import "bootstrap/scss/bootstrap";
 @import "bootstrap-icons/font/bootstrap-icons.css";
 
+// Smooth scroll for landing page anchor navigation
+html {
+  scroll-behavior: smooth;
+}
+
 // Custom utility classes
 .bg-match { background-color: rgba($success, 0.1) !important; }
 .bg-mismatch { background-color: rgba($danger, 0.1) !important; }

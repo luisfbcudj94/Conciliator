@@ -14,6 +14,8 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         message = 'Unable to connect to the server';
       } else if (error.status === 400) {
         message = error.error?.message || 'Invalid request';
+      } else if (error.status === 413) {
+        message = 'File is too large. Maximum supported size is 150MB';
       } else if (error.status === 404) {
         message = 'Resource not found';
       } else if (error.status >= 500) {

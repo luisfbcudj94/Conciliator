@@ -1,0 +1,84 @@
+<section id="contact" class="section-padding bg-light">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-lg-7">
+        <div class="text-center mb-5">
+          <span class="badge bg-primary bg-opacity-10 text-primary mb-3 px-3 py-2 fw-semibold">Contact</span>
+          <h2 class="display-6 fw-bold">Get in Touch</h2>
+          <p class="lead text-secondary">
+            Have questions or need a custom solution? We'd love to hear from you.
+          </p>
+        </div>
+
+        @if (submitted()) {
+          <div class="alert alert-success text-center" role="alert">
+            <i class="bi bi-check-circle me-2"></i>
+            Thank you! We'll get back to you shortly.
+          </div>
+        } @else {
+          <form [formGroup]="form" (ngSubmit)="onSubmit()" class="card p-4 rounded-4 border-0 shadow-sm">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-semibold" for="name">Name <span class="text-danger">*</span></label>
+                <input
+                  id="name"
+                  type="text"
+                  class="form-control"
+                  formControlName="name"
+                  [class.is-invalid]="isInvalid('name')"
+                  placeholder="John Doe"
+                />
+                @if (isInvalid('name')) {
+                  <div class="invalid-feedback">Name is required.</div>
+                }
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold" for="email">Email <span class="text-danger">*</span></label>
+                <input
+                  id="email"
+                  type="email"
+                  class="form-control"
+                  formControlName="email"
+                  [class.is-invalid]="isInvalid('email')"
+                  placeholder="john@company.com"
+                />
+                @if (isInvalid('email')) {
+                  <div class="invalid-feedback">Please enter a valid email.</div>
+                }
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-semibold" for="company">Company</label>
+                <input
+                  id="company"
+                  type="text"
+                  class="form-control"
+                  formControlName="company"
+                  placeholder="Acme Corp (optional)"
+                />
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-semibold" for="message">Message <span class="text-danger">*</span></label>
+                <textarea
+                  id="message"
+                  class="form-control"
+                  formControlName="message"
+                  rows="4"
+                  [class.is-invalid]="isInvalid('message')"
+                  placeholder="Tell us about your reconciliation needs..."
+                ></textarea>
+                @if (isInvalid('message')) {
+                  <div class="invalid-feedback">Message is required.</div>
+                }
+              </div>
+              <div class="col-12">
+                <button type="submit" class="btn btn-primary px-4">
+                  <i class="bi bi-send me-2"></i>Send Message
+                </button>
+              </div>
+            </div>
+          </form>
+        }
+      </div>
+    </div>
+  </div>
+</section>

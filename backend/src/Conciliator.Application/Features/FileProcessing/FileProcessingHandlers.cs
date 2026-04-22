@@ -7,6 +7,7 @@ namespace Conciliator.Application.Features.FileProcessing;
 // --- Upload File ---
 
 public record UploadFileCommand(
+    string TenantId,
     Stream FileStream,
     string FileName,
     string FileType,
@@ -29,7 +30,7 @@ public class UploadFileCommandHandler : IRequestHandler<UploadFileCommand, FileU
 
     public async Task<FileUpload> Handle(UploadFileCommand request, CancellationToken ct)
     {
-        // Upload to blob
+        // Tenant-isolated blob path
         var blobPath = await _blobStorage.UploadAsync(request.ContainerName, request.FileName, request.FileStream, ct);
 
         // Get metadata by re-downloading (stream may be consumed)
@@ -38,6 +39,7 @@ public class UploadFileCommandHandler : IRequestHandler<UploadFileCommand, FileU
 
         var fileUpload = new FileUpload
         {
+            TenantId = request.TenantId,
             FileName = request.FileName,
             BlobPath = blobPath,
             FileType = request.FileType,
@@ -46,13 +48,17 @@ public class UploadFileCommandHandler : IRequestHandler<UploadFileCommand, FileU
             Columns = columns,
         };
 
+        // Persist file metadata so follow-up operations can resolve file IDs.
+        fileUpload.JobId = fileUpload.Id;
+        await _fileRepo.CreateAsync(fileUpload, ct);
+
         return fileUpload;
     }
 }
 
 // --- Get File Preview ---
 
-public record GetFilePreviewQuery(string FileId, string ContainerName, int MaxRows = 100) : IRequest<List<DataRecord>>;
+public record GetFilePreviewQuery(string TenantId, string FileId, string ContainerName, int MaxRows = 100) : IRequest<List<DataRecord>>;
 
 public class GetFilePreviewQueryHandler : IRequestHandler<GetFilePreviewQuery, List<DataRecord>>
 {
@@ -69,7 +75,7 @@ public class GetFilePreviewQueryHandler : IRequestHandler<GetFilePreviewQuery, L
 
     public async Task<List<DataRecord>> Handle(GetFilePreviewQuery request, CancellationToken ct)
     {
-        var file = await _fileRepo.GetAsync(request.FileId, ct);
+        var file = await _fileRepo.GetAsync(request.TenantId, request.FileId, ct);
         if (file is null) return [];
 
         using var stream = await _blobStorage.DownloadAsync(request.ContainerName, file.BlobPath, ct);

@@ -34,10 +34,20 @@ import { FileUploadResult, ColumnMapping } from '../../../../core/models/api-res
                   (fileSelected)="onSourceFileSelected($event)"
                 />
                 @if (sourcePreview()) {
-                  <small class="text-muted mt-2 d-block">
-                    <i class="bi bi-check-circle text-success me-1"></i>
-                    {{ sourcePreview()!.totalRows | number }} rows, {{ sourcePreview()!.headers.length }} columns detected
-                  </small>
+                  <div class="mt-2">
+                    <label class="form-label text-muted small mb-1">Display Name</label>
+                    <input
+                      type="text"
+                      class="form-control form-control-sm"
+                      [ngModel]="sourceFileName()"
+                      (ngModelChange)="sourceFileName.set($event)"
+                      placeholder="Source name"
+                    />
+                    <small class="text-muted d-block mt-1">
+                      <i class="bi bi-check-circle text-success me-1"></i>
+                      {{ sourcePreview()!.totalRows | number }} rows, {{ sourcePreview()!.headers.length }} columns detected
+                    </small>
+                  </div>
                 }
               </div>
               <div class="col-md-6">
@@ -48,10 +58,20 @@ import { FileUploadResult, ColumnMapping } from '../../../../core/models/api-res
                   (fileSelected)="onTargetFileSelected($event)"
                 />
                 @if (targetPreview()) {
-                  <small class="text-muted mt-2 d-block">
-                    <i class="bi bi-check-circle text-success me-1"></i>
-                    {{ targetPreview()!.totalRows | number }} rows, {{ targetPreview()!.headers.length }} columns detected
-                  </small>
+                  <div class="mt-2">
+                    <label class="form-label text-muted small mb-1">Display Name</label>
+                    <input
+                      type="text"
+                      class="form-control form-control-sm"
+                      [ngModel]="targetFileName()"
+                      (ngModelChange)="targetFileName.set($event)"
+                      placeholder="Target name"
+                    />
+                    <small class="text-muted d-block mt-1">
+                      <i class="bi bi-check-circle text-success me-1"></i>
+                      {{ targetPreview()!.totalRows | number }} rows, {{ targetPreview()!.headers.length }} columns detected
+                    </small>
+                  </div>
                 }
               </div>
             </div>
@@ -61,7 +81,7 @@ import { FileUploadResult, ColumnMapping } from '../../../../core/models/api-res
           @if (currentStep() === 1) {
             <div class="row g-4">
               <div class="col-md-6">
-                <h6 class="fw-semibold mb-3">Source Preview</h6>
+                <h6 class="fw-semibold mb-3">{{ sourceFileName() || 'Source' }} Preview</h6>
                 @if (sourcePreview(); as sp) {
                   <div class="table-responsive" style="max-height: 400px;">
                     <table class="table table-sm table-striped">
@@ -89,7 +109,7 @@ import { FileUploadResult, ColumnMapping } from '../../../../core/models/api-res
                 }
               </div>
               <div class="col-md-6">
-                <h6 class="fw-semibold mb-3">Target Preview</h6>
+                <h6 class="fw-semibold mb-3">{{ targetFileName() || 'Target' }} Preview</h6>
                 @if (targetPreview(); as tp) {
                   <div class="table-responsive" style="max-height: 400px;">
                     <table class="table table-sm table-striped">
@@ -119,43 +139,87 @@ import { FileUploadResult, ColumnMapping } from '../../../../core/models/api-res
             </div>
           }
 
-          <!-- Step 3: Column Mapping -->
+          <!-- Step 3: Column Mapping (Key + Compare) -->
           @if (currentStep() === 2) {
-            <h6 class="fw-semibold mb-3">Map Source Columns to Target Columns</h6>
-            <p class="text-muted mb-3">Define which columns from the source correspond to columns in the target</p>
+            <!-- Key Fields Section -->
+            <div class="mb-4">
+              <h6 class="fw-semibold mb-1"><i class="bi bi-key me-1"></i> Key Fields</h6>
+              <p class="text-muted mb-3 small">Match records by these columns (at least 1 required). Records are joined when ALL key fields match.</p>
 
-            @for (mapping of columnMappings(); track $index; let i = $index) {
-              <div class="row g-2 mb-2 align-items-center">
-                <div class="col-md-5">
-                  <select class="form-select" [(ngModel)]="mapping.sourceColumn" (ngModelChange)="updateMappings()">
-                    <option value="">-- Source Column --</option>
-                    @for (h of sourcePreview()?.headers || []; track h) {
-                      <option [value]="h">{{ h }}</option>
+              @for (mapping of keyMappings(); track $index; let i = $index) {
+                <div class="row g-2 mb-2 align-items-center">
+                  <div class="col-md-5">
+                    <select class="form-select" [(ngModel)]="mapping.sourceColumn" (ngModelChange)="triggerUpdate()">
+                      <option value="">-- {{ sourceFileName() || 'Source' }} Column --</option>
+                      @for (h of sourcePreview()?.headers || []; track h) {
+                        <option [value]="h">{{ h }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="col-md-1 text-center">
+                    <i class="bi bi-arrow-right text-muted"></i>
+                  </div>
+                  <div class="col-md-5">
+                    <select class="form-select" [(ngModel)]="mapping.targetColumn" (ngModelChange)="triggerUpdate()">
+                      <option value="">-- {{ targetFileName() || 'Target' }} Column --</option>
+                      @for (h of targetPreview()?.headers || []; track h) {
+                        <option [value]="h">{{ h }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="col-md-1">
+                    @if (keyMappings().length > 1) {
+                      <button class="btn btn-sm btn-outline-danger" (click)="removeKeyMapping(i)">
+                        <i class="bi bi-trash"></i>
+                      </button>
                     }
-                  </select>
+                  </div>
                 </div>
-                <div class="col-md-1 text-center">
-                  <i class="bi bi-arrow-right text-muted"></i>
-                </div>
-                <div class="col-md-5">
-                  <select class="form-select" [(ngModel)]="mapping.targetColumn" (ngModelChange)="updateMappings()">
-                    <option value="">-- Target Column --</option>
-                    @for (h of targetPreview()?.headers || []; track h) {
-                      <option [value]="h">{{ h }}</option>
-                    }
-                  </select>
-                </div>
-                <div class="col-md-1">
-                  <button class="btn btn-sm btn-outline-danger" (click)="removeMapping(i)">
-                    <i class="bi bi-trash"></i>
-                  </button>
-                </div>
-              </div>
-            }
+              }
 
-            <button class="btn btn-sm btn-outline-primary mt-2" (click)="addMapping()">
-              <i class="bi bi-plus me-1"></i> Add Mapping
-            </button>
+              <button class="btn btn-sm btn-outline-primary mt-1" (click)="addKeyMapping()">
+                <i class="bi bi-plus me-1"></i> Add Key Field
+              </button>
+            </div>
+
+            <!-- Compare Fields Section -->
+            <div>
+              <h6 class="fw-semibold mb-1"><i class="bi bi-bar-chart me-1"></i> Comparison Fields</h6>
+              <p class="text-muted mb-3 small">Compare these after matching to detect differences (optional). Mismatches here produce Partial matches.</p>
+
+              @for (mapping of compareMappings(); track $index; let i = $index) {
+                <div class="row g-2 mb-2 align-items-center">
+                  <div class="col-md-5">
+                    <select class="form-select" [(ngModel)]="mapping.sourceColumn" (ngModelChange)="triggerUpdate()">
+                      <option value="">-- {{ sourceFileName() || 'Source' }} Column --</option>
+                      @for (h of sourcePreview()?.headers || []; track h) {
+                        <option [value]="h">{{ h }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="col-md-1 text-center">
+                    <i class="bi bi-arrow-right text-muted"></i>
+                  </div>
+                  <div class="col-md-5">
+                    <select class="form-select" [(ngModel)]="mapping.targetColumn" (ngModelChange)="triggerUpdate()">
+                      <option value="">-- {{ targetFileName() || 'Target' }} Column --</option>
+                      @for (h of targetPreview()?.headers || []; track h) {
+                        <option [value]="h">{{ h }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="col-md-1">
+                    <button class="btn btn-sm btn-outline-danger" (click)="removeCompareMapping(i)">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </div>
+                </div>
+              }
+
+              <button class="btn btn-sm btn-outline-secondary mt-1" (click)="addCompareMapping()">
+                <i class="bi bi-plus me-1"></i> Add Comparison Field
+              </button>
+            </div>
           }
 
           <!-- Step 4: Confirm -->
@@ -164,29 +228,41 @@ import { FileUploadResult, ColumnMapping } from '../../../../core/models/api-res
             <div class="row g-4">
               <div class="col-md-6">
                 <div class="card-stat">
-                  <small class="text-muted d-block mb-1">Source File</small>
-                  <div class="fw-semibold">{{ sourceFile()?.name }}</div>
+                  <small class="text-muted d-block mb-1">Source</small>
+                  <div class="fw-semibold">{{ sourceFileName() }}</div>
                   <small class="text-muted">{{ sourcePreview()?.totalRows | number }} rows</small>
                 </div>
               </div>
               <div class="col-md-6">
                 <div class="card-stat">
-                  <small class="text-muted d-block mb-1">Target File</small>
-                  <div class="fw-semibold">{{ targetFile()?.name }}</div>
+                  <small class="text-muted d-block mb-1">Target</small>
+                  <div class="fw-semibold">{{ targetFileName() }}</div>
                   <small class="text-muted">{{ targetPreview()?.totalRows | number }} rows</small>
                 </div>
               </div>
             </div>
             <div class="mt-4">
-              <h6 class="fw-semibold mb-2">Column Mappings ({{ validMappings().length }})</h6>
-              @for (m of validMappings(); track $index) {
+              <h6 class="fw-semibold mb-2"><i class="bi bi-key me-1"></i> Key Fields ({{ validKeyMappings().length }})</h6>
+              @for (m of validKeyMappings(); track $index) {
                 <div class="d-flex align-items-center gap-2 mb-1">
-                  <span class="badge bg-light text-dark">{{ m.sourceColumn }}</span>
+                  <span class="badge bg-primary bg-opacity-25 text-primary">{{ m.sourceColumn }}</span>
                   <i class="bi bi-arrow-right text-muted"></i>
-                  <span class="badge bg-light text-dark">{{ m.targetColumn }}</span>
+                  <span class="badge bg-primary bg-opacity-25 text-primary">{{ m.targetColumn }}</span>
                 </div>
               }
             </div>
+            @if (validCompareMappings().length > 0) {
+              <div class="mt-3">
+                <h6 class="fw-semibold mb-2"><i class="bi bi-bar-chart me-1"></i> Comparison Fields ({{ validCompareMappings().length }})</h6>
+                @for (m of validCompareMappings(); track $index) {
+                  <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="badge bg-light text-dark">{{ m.sourceColumn }}</span>
+                    <i class="bi bi-arrow-right text-muted"></i>
+                    <span class="badge bg-light text-dark">{{ m.targetColumn }}</span>
+                  </div>
+                }
+              </div>
+            }
           }
 
           <!-- Navigation Buttons -->
@@ -237,14 +313,26 @@ export class UploadWizardComponent {
   currentStep = signal(0);
   sourceFile = signal<File | null>(null);
   targetFile = signal<File | null>(null);
+  sourceFileName = signal('');
+  targetFileName = signal('');
   sourcePreview = signal<ParsedFileData | null>(null);
   targetPreview = signal<ParsedFileData | null>(null);
-  columnMappings = signal<ColumnMapping[]>([{ sourceColumn: '', targetColumn: '' }]);
+
+  keyMappings = signal<ColumnMapping[]>([{ sourceColumn: '', targetColumn: '', purpose: 'key' }]);
+  compareMappings = signal<ColumnMapping[]>([]);
+
   uploading = signal(false);
 
-  validMappings = computed(() =>
-    this.columnMappings().filter(m => m.sourceColumn && m.targetColumn)
+  validKeyMappings = computed(() =>
+    this.keyMappings().filter(m => m.sourceColumn && m.targetColumn)
   );
+  validCompareMappings = computed(() =>
+    this.compareMappings().filter(m => m.sourceColumn && m.targetColumn)
+  );
+  validMappings = computed(() => [
+    ...this.validKeyMappings(),
+    ...this.validCompareMappings(),
+  ]);
 
   constructor(
     private parser: FileParserService,
@@ -256,6 +344,7 @@ export class UploadWizardComponent {
   async onSourceFileSelected(file: File): Promise<void> {
     this.sourceFile.set(file);
     if (file) {
+      this.sourceFileName.set(file.name);
       try {
         const data = await this.parser.parseFile(file);
         this.sourcePreview.set(data);
@@ -264,12 +353,14 @@ export class UploadWizardComponent {
       }
     } else {
       this.sourcePreview.set(null);
+      this.sourceFileName.set('');
     }
   }
 
   async onTargetFileSelected(file: File): Promise<void> {
     this.targetFile.set(file);
     if (file) {
+      this.targetFileName.set(file.name);
       try {
         const data = await this.parser.parseFile(file);
         this.targetPreview.set(data);
@@ -278,6 +369,7 @@ export class UploadWizardComponent {
       }
     } else {
       this.targetPreview.set(null);
+      this.targetFileName.set('');
     }
   }
 
@@ -286,24 +378,32 @@ export class UploadWizardComponent {
     return this.parser.detectColumnType(values);
   }
 
-  addMapping(): void {
-    this.columnMappings.update(m => [...m, { sourceColumn: '', targetColumn: '' }]);
+  // Key mapping management
+  addKeyMapping(): void {
+    this.keyMappings.update(m => [...m, { sourceColumn: '', targetColumn: '', purpose: 'key' as const }]);
+  }
+  removeKeyMapping(index: number): void {
+    this.keyMappings.update(m => m.filter((_, i) => i !== index));
   }
 
-  removeMapping(index: number): void {
-    this.columnMappings.update(m => m.filter((_, i) => i !== index));
+  // Compare mapping management
+  addCompareMapping(): void {
+    this.compareMappings.update(m => [...m, { sourceColumn: '', targetColumn: '', purpose: 'compare' as const }]);
+  }
+  removeCompareMapping(index: number): void {
+    this.compareMappings.update(m => m.filter((_, i) => i !== index));
   }
 
-  updateMappings(): void {
-    // Trigger reactivity
-    this.columnMappings.update(m => [...m]);
+  triggerUpdate(): void {
+    this.keyMappings.update(m => [...m]);
+    this.compareMappings.update(m => [...m]);
   }
 
   canProceed(): boolean {
     switch (this.currentStep()) {
       case 0: return this.sourceFile() !== null && this.targetFile() !== null;
       case 1: return this.sourcePreview() !== null && this.targetPreview() !== null;
-      case 2: return this.validMappings().length > 0;
+      case 2: return this.validKeyMappings().length > 0;
       default: return true;
     }
   }
@@ -325,18 +425,15 @@ export class UploadWizardComponent {
 
     this.uploading.set(true);
 
-    // Upload source
     this.api.upload<any>('files/upload/source', source).subscribe({
       next: (sourceResult) => {
-        // Upload target
         this.api.upload<any>('files/upload/target', target).subscribe({
           next: (targetResult) => {
-            // Start reconciliation
             this.api.post<any>('reconciliation/start', {
               sourceFileId: sourceResult.id,
               targetFileId: targetResult.id,
-              sourceFileName: source.name,
-              targetFileName: target.name,
+              sourceFileName: this.sourceFileName(),
+              targetFileName: this.targetFileName(),
               sourceBlobPath: sourceResult.blobPath,
               targetBlobPath: targetResult.blobPath,
               sourceFileType: source.name.split('.').pop(),
@@ -347,9 +444,18 @@ export class UploadWizardComponent {
               columnMappings: this.validMappings(),
             }).subscribe({
               next: (job) => {
-                this.uploading.set(false);
-                this.notifications.success('Reconciliation started!');
-                this.router.navigate(['/reconciliation', job.id]);
+                this.api.post<any>(`reconciliation/process/${job.id}`, {}).subscribe({
+                  next: () => {
+                    this.uploading.set(false);
+                    this.notifications.success('Reconciliation started!');
+                    this.router.navigate(['/reconciliation', job.id]);
+                  },
+                  error: () => {
+                    this.uploading.set(false);
+                    this.notifications.warning('Files uploaded, but processing did not start automatically');
+                    this.router.navigate(['/reconciliation', job.id]);
+                  },
+                });
               },
               error: () => {
                 this.uploading.set(false);

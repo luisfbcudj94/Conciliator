@@ -1,23 +1,31 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
 using Microsoft.Extensions.Logging;
 using MediatR;
 using Conciliator.Application.Features.Rules;
 using Conciliator.Domain.Entities;
+using Conciliator.Infrastructure.Auth;
 
 namespace Conciliator.Functions.Endpoints;
 
 public class RuleEndpoints
 {
     private readonly IMediator _mediator;
+    private readonly TenantContext _tenant;
     private readonly ILogger<RuleEndpoints> _logger;
-    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
 
-    public RuleEndpoints(IMediator mediator, ILogger<RuleEndpoints> logger)
+    public RuleEndpoints(IMediator mediator, TenantContext tenant, ILogger<RuleEndpoints> logger)
     {
         _mediator = mediator;
+        _tenant = tenant;
         _logger = logger;
     }
 
@@ -25,7 +33,7 @@ public class RuleEndpoints
     public async Task<HttpResponseData> GetRules(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "rules")] HttpRequestData req)
     {
-        var rules = await _mediator.Send(new GetRulesQuery());
+        var rules = await _mediator.Send(new GetRulesQuery(_tenant.TenantId));
         var response = req.CreateResponse(HttpStatusCode.OK);
         await response.WriteAsJsonAsync(rules);
         return response;
@@ -43,7 +51,7 @@ public class RuleEndpoints
             return badReq;
         }
 
-        var result = await _mediator.Send(new CreateRuleCommand(rule));
+        var result = await _mediator.Send(new CreateRuleCommand(_tenant.TenantId, rule));
         var response = req.CreateResponse(HttpStatusCode.Created);
         await response.WriteAsJsonAsync(result);
         return response;
@@ -63,7 +71,7 @@ public class RuleEndpoints
         }
 
         rule.Id = id;
-        var result = await _mediator.Send(new UpdateRuleCommand(rule));
+        var result = await _mediator.Send(new UpdateRuleCommand(_tenant.TenantId, rule));
         var response = req.CreateResponse(HttpStatusCode.OK);
         await response.WriteAsJsonAsync(result);
         return response;
@@ -74,7 +82,7 @@ public class RuleEndpoints
         [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "rules/{id}")] HttpRequestData req,
         string id)
     {
-        await _mediator.Send(new DeleteRuleCommand(id));
+        await _mediator.Send(new DeleteRuleCommand(_tenant.TenantId, id));
         return req.CreateResponse(HttpStatusCode.NoContent);
     }
 }

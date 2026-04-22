@@ -1,0 +1,17 @@
+.landing-footer {
+  background: #1f2937;
+  color: #f9fafb;
+
+  .footer-link {
+    transition: color 0.2s ease;
+    cursor: pointer;
+
+    &:hover {
+      color: #2563eb !important;
+    }
+  }
+
+  .border-top {
+    border-color: #374151 !important;
+  }
+}

@@ -16,7 +16,7 @@ import { StatusBadgeComponent } from '../../../../shared/components/status-badge
 
       <div class="row g-3 mb-4">
         <div class="col-12">
-          <a routerLink="/upload" class="btn btn-primary">
+          <a routerLink="/app/upload" class="btn btn-primary">
             <i class="bi bi-plus-lg me-1"></i> New Reconciliation
           </a>
         </div>
@@ -67,7 +67,7 @@ import { StatusBadgeComponent } from '../../../../shared/components/status-badge
                       <td class="text-danger fw-medium">{{ job.unmatchedCount }}</td>
                       <td class="text-muted">{{ formatDate(job.createdAt) }}</td>
                       <td>
-                        <a [routerLink]="['/reconciliation', job.id]" class="btn btn-sm btn-outline-primary">
+                        <a [routerLink]="['/app/reconciliation', job.id]" class="btn btn-sm btn-outline-primary">
                           <i class="bi bi-eye me-1"></i> View
                         </a>
                       </td>

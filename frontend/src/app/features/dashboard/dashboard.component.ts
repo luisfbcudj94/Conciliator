@@ -15,7 +15,7 @@ import { ReconciliationJob } from '../../core/models/api-response.model';
           <h4 class="fw-bold mb-1">Dashboard</h4>
           <p class="text-muted mb-0">Overview of your reconciliation jobs</p>
         </div>
-        <a routerLink="/upload" class="btn btn-primary">
+        <a routerLink="/app/upload" class="btn btn-primary">
           <i class="bi bi-plus-lg me-1"></i> New Reconciliation
         </a>
       </div>
@@ -58,7 +58,7 @@ import { ReconciliationJob } from '../../core/models/api-response.model';
             <div class="text-center py-5 text-muted">
               <i class="bi bi-inbox fs-1 d-block mb-2"></i>
               <p>No reconciliation jobs yet</p>
-              <a routerLink="/upload" class="btn btn-sm btn-outline-primary">Start your first reconciliation</a>
+              <a routerLink="/app/upload" class="btn btn-sm btn-outline-primary">Start your first reconciliation</a>
             </div>
           } @else {
             <div class="table-responsive">
@@ -90,7 +90,7 @@ import { ReconciliationJob } from '../../core/models/api-response.model';
                       </td>
                       <td class="text-muted">{{ formatDate(job.createdAt) }}</td>
                       <td>
-                        <a [routerLink]="['/reconciliation', job.id]" class="btn btn-sm btn-outline-primary">
+                        <a [routerLink]="['/app/reconciliation', job.id]" class="btn btn-sm btn-outline-primary">
                           View
                         </a>
                       </td>

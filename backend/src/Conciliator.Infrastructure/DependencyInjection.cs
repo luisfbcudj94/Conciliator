@@ -3,10 +3,12 @@ using Azure.Storage.Queues;
 using Microsoft.Azure.Cosmos;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Conciliator.Application.Common;
 using Conciliator.Application.Interfaces;
 using Conciliator.Domain.Engine;
 using Conciliator.Domain.Engine.Strategies;
 using Conciliator.Domain.Engine.Transformations;
+using Conciliator.Infrastructure.Auth;
 using Conciliator.Infrastructure.BlobStorage;
 using Conciliator.Infrastructure.CosmosDb;
 using Conciliator.Infrastructure.CosmosDb.Repositories;
@@ -42,6 +44,10 @@ public static class DependencyInjection
                     ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
                 }),
                 ConnectionMode = ConnectionMode.Gateway,
+                RequestTimeout = TimeSpan.FromSeconds(30),
+                MaxRetryAttemptsOnRateLimitedRequests = 12,
+                MaxRetryWaitTimeOnRateLimitedRequests = TimeSpan.FromMinutes(2),
+                LimitToEndpoint = true,
             };
             return new CosmosClient(endpoint, key, options);
         });
@@ -71,6 +77,29 @@ public static class DependencyInjection
         services.AddScoped<IMatchRepository, MatchRepository>();
         services.AddScoped<IRuleRepository, RuleRepository>();
         services.AddScoped<IFileRepository, FileRepository>();
+        services.AddScoped<ITenantRepository, TenantRepository>();
+        services.AddScoped<ITenantUserRepository, TenantUserRepository>();
+        services.AddScoped<IUsageRepository, UsageRepository>();
+
+        // Auth & Tenant Context
+        services.AddScoped<TenantContext>();
+        services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
+
+        // Metering
+        services.AddScoped<Metering.UsageMeteringService>();
+
+        // Billing
+        services.AddScoped<Billing.StripeBillingService>();
+
+        // Notifications (webhooks + email)
+        services.AddSingleton<Notifications.EventNotificationService>();
+        services.AddSingleton<Notifications.ChatNotificationService>();
+
+        // Audit
+        services.AddScoped<Audit.AuditService>();
+
+        // API Keys
+        services.AddScoped<Auth.ApiKeyService>();
 
         // Services
         services.AddScoped<IBlobStorageService, BlobStorageService>();

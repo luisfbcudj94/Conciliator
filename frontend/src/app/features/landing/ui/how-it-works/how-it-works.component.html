@@ -1,0 +1,31 @@
+<section id="how-it-works" class="section-padding bg-light">
+  <div class="container">
+    <div class="text-center mb-5">
+      <span class="badge bg-primary bg-opacity-10 text-primary mb-3 px-3 py-2 fw-semibold">Process</span>
+      <h2 class="display-6 fw-bold">How It Works</h2>
+      <p class="lead text-secondary mx-auto" style="max-width: 600px;">
+        From upload to insight in four simple steps.
+      </p>
+    </div>
+
+    <div class="row g-4 justify-content-center">
+      @for (step of steps; track step.number; let last = $last) {
+        <div class="col-sm-6 col-lg-3">
+          <div class="step-card text-center p-4">
+            <div class="step-number mx-auto mb-3">{{ step.number }}</div>
+            <div class="step-icon mb-3">
+              <i class="bi {{ step.icon }}"></i>
+            </div>
+            <h5 class="fw-bold mb-2">{{ step.title }}</h5>
+            <p class="text-secondary small mb-0">{{ step.description }}</p>
+          </div>
+        </div>
+        @if (!last) {
+          <div class="col-auto d-none d-lg-flex align-items-center">
+            <i class="bi bi-chevron-right text-muted fs-3"></i>
+          </div>
+        }
+      }
+    </div>
+  </div>
+</section>

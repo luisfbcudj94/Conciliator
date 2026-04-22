@@ -12,7 +12,8 @@ public class ExactMatchStrategy : IMatchingStrategy
         var sourceStr = sourceValue?.ToString() ?? string.Empty;
         var targetStr = targetValue?.ToString() ?? string.Empty;
 
-        var isMatch = string.Equals(sourceStr, targetStr, StringComparison.Ordinal);
+        var comparison = rule.CaseInsensitive ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var isMatch = string.Equals(sourceStr, targetStr, comparison);
 
         return new MatchResult
         {

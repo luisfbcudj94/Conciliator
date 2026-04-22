@@ -1,0 +1,66 @@
+.hero-section {
+  padding-top: 5rem;
+  background: linear-gradient(135deg, #f8faff 0%, #eef2ff 50%, #f0fdf4 100%);
+}
+
+.hero-graphic {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 2rem;
+}
+
+.graphic-card {
+  flex: 1;
+  background: #fff;
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
+  border: 1px solid #e5e7eb;
+}
+
+.graphic-card-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  margin-bottom: 1rem;
+  color: #374151;
+}
+
+.graphic-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.graphic-row {
+  height: 12px;
+  border-radius: 6px;
+  width: 100%;
+
+  &.match {
+    background: rgba(16, 185, 129, 0.25);
+  }
+
+  &.partial {
+    background: rgba(245, 158, 11, 0.25);
+  }
+
+  &.unmatched {
+    background: rgba(239, 68, 68, 0.2);
+  }
+}
+
+.graphic-connector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+}

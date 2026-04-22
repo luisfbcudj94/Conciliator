@@ -8,6 +8,9 @@ public class ReconciliationJob
     [JsonProperty("id")]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
+    [JsonProperty("tenantId")]
+    public string TenantId { get; set; } = string.Empty;
+
     [JsonProperty("sourceFileId")]
     public string SourceFileId { get; set; } = string.Empty;
 
@@ -47,6 +50,9 @@ public class ReconciliationJob
     [JsonProperty("partialMatchCount")]
     public int PartialMatchCount { get; set; }
 
+    [JsonProperty("matchResultRunId")]
+    public string? MatchResultRunId { get; set; }
+
     [JsonProperty("processingTimeMs")]
     public long ProcessingTimeMs { get; set; }
 
@@ -76,4 +82,8 @@ public class ColumnMapping
 
     [JsonProperty("targetColumn")]
     public string TargetColumn { get; set; } = string.Empty;
+
+    /// <summary>"key" for join/match fields, "compare" for post-match comparison fields.</summary>
+    [JsonProperty("purpose")]
+    public string Purpose { get; set; } = "key";
 }

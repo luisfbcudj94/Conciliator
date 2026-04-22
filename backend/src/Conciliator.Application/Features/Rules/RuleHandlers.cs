@@ -6,7 +6,7 @@ namespace Conciliator.Application.Features.Rules;
 
 // --- Get All Rules ---
 
-public record GetRulesQuery : IRequest<List<ReconciliationRule>>;
+public record GetRulesQuery(string TenantId) : IRequest<List<ReconciliationRule>>;
 
 public class GetRulesQueryHandler : IRequestHandler<GetRulesQuery, List<ReconciliationRule>>
 {
@@ -14,12 +14,12 @@ public class GetRulesQueryHandler : IRequestHandler<GetRulesQuery, List<Reconcil
     public GetRulesQueryHandler(IRuleRepository ruleRepo) => _ruleRepo = ruleRepo;
 
     public async Task<List<ReconciliationRule>> Handle(GetRulesQuery request, CancellationToken ct)
-        => await _ruleRepo.GetAllAsync(ct);
+        => await _ruleRepo.GetAllAsync(request.TenantId, ct);
 }
 
 // --- Create Rule ---
 
-public record CreateRuleCommand(ReconciliationRule Rule) : IRequest<ReconciliationRule>;
+public record CreateRuleCommand(string TenantId, ReconciliationRule Rule) : IRequest<ReconciliationRule>;
 
 public class CreateRuleCommandHandler : IRequestHandler<CreateRuleCommand, ReconciliationRule>
 {
@@ -28,6 +28,7 @@ public class CreateRuleCommandHandler : IRequestHandler<CreateRuleCommand, Recon
 
     public async Task<ReconciliationRule> Handle(CreateRuleCommand request, CancellationToken ct)
     {
+        request.Rule.TenantId = request.TenantId;
         await _ruleRepo.CreateAsync(request.Rule, ct);
         return request.Rule;
     }
@@ -35,7 +36,7 @@ public class CreateRuleCommandHandler : IRequestHandler<CreateRuleCommand, Recon
 
 // --- Update Rule ---
 
-public record UpdateRuleCommand(ReconciliationRule Rule) : IRequest<ReconciliationRule>;
+public record UpdateRuleCommand(string TenantId, ReconciliationRule Rule) : IRequest<ReconciliationRule>;
 
 public class UpdateRuleCommandHandler : IRequestHandler<UpdateRuleCommand, ReconciliationRule>
 {
@@ -44,6 +45,7 @@ public class UpdateRuleCommandHandler : IRequestHandler<UpdateRuleCommand, Recon
 
     public async Task<ReconciliationRule> Handle(UpdateRuleCommand request, CancellationToken ct)
     {
+        request.Rule.TenantId = request.TenantId;
         await _ruleRepo.UpdateAsync(request.Rule, ct);
         return request.Rule;
     }
@@ -51,7 +53,7 @@ public class UpdateRuleCommandHandler : IRequestHandler<UpdateRuleCommand, Recon
 
 // --- Delete Rule ---
 
-public record DeleteRuleCommand(string Id) : IRequest<bool>;
+public record DeleteRuleCommand(string TenantId, string Id) : IRequest<bool>;
 
 public class DeleteRuleCommandHandler : IRequestHandler<DeleteRuleCommand, bool>
 {
@@ -60,7 +62,7 @@ public class DeleteRuleCommandHandler : IRequestHandler<DeleteRuleCommand, bool>
 
     public async Task<bool> Handle(DeleteRuleCommand request, CancellationToken ct)
     {
-        await _ruleRepo.DeleteAsync(request.Id, ct);
+        await _ruleRepo.DeleteAsync(request.TenantId, request.Id, ct);
         return true;
     }
 }

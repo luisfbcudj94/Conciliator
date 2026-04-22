@@ -1,0 +1,19 @@
+<app-navbar />
+
+<main>
+  <app-hero />
+  <app-features />
+  <app-how-it-works />
+  @defer (on viewport) {
+    <app-pricing />
+  } @placeholder {
+    <div style="min-height: 400px;"></div>
+  }
+  @defer (on viewport) {
+    <app-contact-form />
+  } @placeholder {
+    <div style="min-height: 400px;"></div>
+  }
+</main>
+
+<app-footer />

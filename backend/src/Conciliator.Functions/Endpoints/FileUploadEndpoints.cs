@@ -1,20 +1,29 @@
 using System.Net;
+using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
 using Microsoft.Extensions.Logging;
 using MediatR;
 using Conciliator.Application.Features.FileProcessing;
+using Conciliator.Infrastructure.Auth;
 
 namespace Conciliator.Functions.Endpoints;
 
 public class FileUploadEndpoints
 {
+    private const long MaxUploadSizeBytes = 150L * 1024 * 1024;
+    private const string FileTooLargeMessage = "File is too large. Maximum supported size is 150MB";
+
     private readonly IMediator _mediator;
+    private readonly TenantContext _tenant;
     private readonly ILogger<FileUploadEndpoints> _logger;
 
-    public FileUploadEndpoints(IMediator mediator, ILogger<FileUploadEndpoints> logger)
+    public FileUploadEndpoints(IMediator mediator, TenantContext tenant, ILogger<FileUploadEndpoints> logger)
     {
         _mediator = mediator;
+        _tenant = tenant;
         _logger = logger;
     }
 
@@ -43,12 +52,32 @@ public class FileUploadEndpoints
         }
 
         // Read multipart form data
-        var formData = await req.ReadFromMultipartAsync();
+        MultipartFormData? formData;
+        try
+        {
+            formData = await req.ReadFromMultipartAsync(boundary);
+        }
+        catch (BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge)
+        {
+            _logger.LogWarning("Upload rejected because request body is larger than allowed size");
+            var payloadTooLarge = req.CreateResponse(HttpStatusCode.RequestEntityTooLarge);
+            await payloadTooLarge.WriteAsJsonAsync(new { message = FileTooLargeMessage });
+            return payloadTooLarge;
+        }
+
         if (formData is null)
         {
             var badReq = req.CreateResponse(HttpStatusCode.BadRequest);
             await badReq.WriteAsJsonAsync(new { message = "No file provided" });
             return badReq;
+        }
+
+        if (formData.Length > MaxUploadSizeBytes)
+        {
+            _logger.LogWarning("Upload rejected because parsed file size {FileSizeBytes} exceeds limit", formData.Length);
+            var payloadTooLarge = req.CreateResponse(HttpStatusCode.RequestEntityTooLarge);
+            await payloadTooLarge.WriteAsJsonAsync(new { message = FileTooLargeMessage });
+            return payloadTooLarge;
         }
 
         var fileName = formData.FileName;
@@ -59,7 +88,7 @@ public class FileUploadEndpoints
         _logger.LogInformation("Uploading {FileName} to {Container}", fileName, containerName);
 
         var result = await _mediator.Send(new UploadFileCommand(
-            fileStream, fileName, fileType, fileSize, containerName));
+            _tenant.TenantId, fileStream, fileName, fileType, fileSize, containerName));
 
         var response = req.CreateResponse(HttpStatusCode.OK);
         await response.WriteAsJsonAsync(result);
@@ -96,50 +125,32 @@ public class MultipartFormData
 
 public static class MultipartExtensions
 {
-    public static async Task<MultipartFormData?> ReadFromMultipartAsync(this HttpRequestData req)
+    public static async Task<MultipartFormData?> ReadFromMultipartAsync(this HttpRequestData req, string boundary)
     {
-        // Simple multipart parser — reads the entire body and extracts the file
         var body = req.Body;
         using var ms = new MemoryStream();
         await body.CopyToAsync(ms);
         var bytes = ms.ToArray();
 
-        // Find filename from Content-Disposition
-        var content = System.Text.Encoding.UTF8.GetString(bytes);
-        var fileNameIndex = content.IndexOf("filename=\"", StringComparison.OrdinalIgnoreCase);
-        if (fileNameIndex == -1) return null;
+        // Split multipart headers and content using the first CRLFCRLF separator.
+        var headerSeparator = Encoding.UTF8.GetBytes("\r\n\r\n");
+        var headersEndIndex = IndexOf(bytes, headerSeparator, 0);
+        if (headersEndIndex < 0) return null;
 
-        var start = fileNameIndex + "filename=\"".Length;
-        var end = content.IndexOf('"', start);
-        var fileName = content[start..end];
+        var headerText = Encoding.UTF8.GetString(bytes, 0, headersEndIndex);
+        var fileName = ExtractFileName(headerText);
+        if (string.IsNullOrWhiteSpace(fileName)) return null;
 
-        // Find the file content (between double \r\n and boundary)
-        var headerEnd = content.IndexOf("\r\n\r\n", fileNameIndex, StringComparison.Ordinal);
-        if (headerEnd == -1) return null;
+        var contentStartIndex = headersEndIndex + headerSeparator.Length;
 
-        var contentStart = headerEnd + 4;
-        var contentStartBytes = System.Text.Encoding.UTF8.GetByteCount(content[..contentStart]);
+        // Locate the explicit multipart boundary marker to avoid leaking it into file bytes.
+        var endBoundaryBytes = Encoding.UTF8.GetBytes($"\r\n--{boundary}");
+        var contentEndIndex = LastIndexOf(bytes, endBoundaryBytes);
+        if (contentEndIndex < 0 || contentEndIndex <= contentStartIndex) return null;
 
-        // Find the trailing boundary
-        var boundaryIndex = Array.LastIndexOf(bytes, (byte)'\r');
-        if (boundaryIndex <= contentStartBytes) boundaryIndex = bytes.Length;
-
-        // Search backwards for `--` boundary marker
-        for (var i = bytes.Length - 1; i >= contentStartBytes; i--)
-        {
-            if (i >= 2 && bytes[i - 1] == (byte)'-' && bytes[i - 2] == (byte)'-')
-            {
-                // Step back past the \r\n before the boundary
-                var boundaryStart = i - 2;
-                if (boundaryStart >= 2 && bytes[boundaryStart - 1] == (byte)'\n' && bytes[boundaryStart - 2] == (byte)'\r')
-                    boundaryStart -= 2;
-                boundaryIndex = boundaryStart;
-                break;
-            }
-        }
-
-        var fileBytes = bytes[contentStartBytes..boundaryIndex];
+        var fileBytes = bytes[contentStartIndex..contentEndIndex];
         var fileStream = new MemoryStream(fileBytes);
+        fileStream.Position = 0;
 
         return new MultipartFormData
         {
@@ -147,5 +158,55 @@ public static class MultipartExtensions
             Stream = fileStream,
             Length = fileBytes.Length,
         };
+    }
+
+    private static string? ExtractFileName(string headerText)
+    {
+        var match = Regex.Match(headerText, "filename=\"(?<name>[^\"]+)\"", RegexOptions.IgnoreCase);
+        return match.Success ? match.Groups["name"].Value : null;
+    }
+
+    private static int IndexOf(byte[] source, byte[] pattern, int startIndex)
+    {
+        if (pattern.Length == 0 || source.Length < pattern.Length) return -1;
+
+        for (var i = startIndex; i <= source.Length - pattern.Length; i++)
+        {
+            var found = true;
+            for (var j = 0; j < pattern.Length; j++)
+            {
+                if (source[i + j] != pattern[j])
+                {
+                    found = false;
+                    break;
+                }
+            }
+
+            if (found) return i;
+        }
+
+        return -1;
+    }
+
+    private static int LastIndexOf(byte[] source, byte[] pattern)
+    {
+        if (pattern.Length == 0 || source.Length < pattern.Length) return -1;
+
+        for (var i = source.Length - pattern.Length; i >= 0; i--)
+        {
+            var found = true;
+            for (var j = 0; j < pattern.Length; j++)
+            {
+                if (source[i + j] != pattern[j])
+                {
+                    found = false;
+                    break;
+                }
+            }
+
+            if (found) return i;
+        }
+
+        return -1;
     }
 }

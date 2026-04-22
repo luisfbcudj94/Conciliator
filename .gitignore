@@ -39,3 +39,11 @@ backend.log
 backend-error.log
 frontend.log
 frontend-error.log
+
+# Azurite local data
+__blobstorage__/
+__queuestorage__/
+.azurite-data/
+__azurite_db_*
+AzuriteConfig
+

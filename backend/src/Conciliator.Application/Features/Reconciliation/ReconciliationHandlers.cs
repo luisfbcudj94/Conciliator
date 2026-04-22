@@ -9,6 +9,7 @@ namespace Conciliator.Application.Features.Reconciliation;
 // --- Start Reconciliation ---
 
 public record StartReconciliationCommand(
+    string TenantId,
     string SourceFileId,
     string TargetFileId,
     string SourceFileName,
@@ -26,18 +27,17 @@ public record StartReconciliationCommand(
 public class StartReconciliationCommandHandler : IRequestHandler<StartReconciliationCommand, ReconciliationJob>
 {
     private readonly IJobRepository _jobRepo;
-    private readonly IQueueService _queueService;
 
-    public StartReconciliationCommandHandler(IJobRepository jobRepo, IQueueService queueService)
+    public StartReconciliationCommandHandler(IJobRepository jobRepo)
     {
         _jobRepo = jobRepo;
-        _queueService = queueService;
     }
 
     public async Task<ReconciliationJob> Handle(StartReconciliationCommand request, CancellationToken ct)
     {
         var job = new ReconciliationJob
         {
+            TenantId = request.TenantId,
             SourceFileId = request.SourceFileId,
             TargetFileId = request.TargetFileId,
             SourceFileName = request.SourceFileName,
@@ -51,26 +51,13 @@ public class StartReconciliationCommandHandler : IRequestHandler<StartReconcilia
 
         await _jobRepo.CreateAsync(job, ct);
 
-        // Enqueue for Durable Function processing
-        await _queueService.EnqueueAsync("reconciliation-queue", new
-        {
-            JobId = job.Id,
-            SourceBlobPath = request.SourceBlobPath,
-            TargetBlobPath = request.TargetBlobPath,
-            SourceFileType = request.SourceFileType,
-            TargetFileType = request.TargetFileType,
-            SourceRowCount = request.SourceRowCount,
-            TargetRowCount = request.TargetRowCount,
-            RuleIds = request.RuleIds,
-        }, ct);
-
         return job;
     }
 }
 
 // --- Get Job Status ---
 
-public record GetJobStatusQuery(string JobId) : IRequest<ReconciliationJob>;
+public record GetJobStatusQuery(string TenantId, string JobId) : IRequest<ReconciliationJob>;
 
 public class GetJobStatusQueryHandler : IRequestHandler<GetJobStatusQuery, ReconciliationJob>
 {
@@ -83,7 +70,7 @@ public class GetJobStatusQueryHandler : IRequestHandler<GetJobStatusQuery, Recon
 
     public async Task<ReconciliationJob> Handle(GetJobStatusQuery request, CancellationToken ct)
     {
-        return await _jobRepo.GetAsync(request.JobId, ct);
+        return await _jobRepo.GetAsync(request.TenantId, request.JobId, ct);
     }
 }
 
@@ -116,7 +103,7 @@ public class GetMatchesQueryHandler : IRequestHandler<GetMatchesQuery, Paginated
 
 // --- Get Recent Jobs ---
 
-public record GetRecentJobsQuery(int Count = 20) : IRequest<List<ReconciliationJob>>;
+public record GetRecentJobsQuery(string TenantId, int Count = 20) : IRequest<List<ReconciliationJob>>;
 
 public class GetRecentJobsQueryHandler : IRequestHandler<GetRecentJobsQuery, List<ReconciliationJob>>
 {
@@ -129,6 +116,6 @@ public class GetRecentJobsQueryHandler : IRequestHandler<GetRecentJobsQuery, Lis
 
     public async Task<List<ReconciliationJob>> Handle(GetRecentJobsQuery request, CancellationToken ct)
     {
-        return await _jobRepo.GetRecentAsync(request.Count, ct);
+        return await _jobRepo.GetRecentAsync(request.TenantId, request.Count, ct);
     }
 }

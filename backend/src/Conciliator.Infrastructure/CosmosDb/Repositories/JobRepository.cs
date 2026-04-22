@@ -17,17 +17,19 @@ public class JobRepository : IJobRepository
         _logger = logger;
     }
 
-    public async Task<ReconciliationJob> GetAsync(string id, CancellationToken ct = default)
+    public async Task<ReconciliationJob> GetAsync(string tenantId, string id, CancellationToken ct = default)
     {
         var container = await _context.GetContainerAsync("reconciliation-jobs");
-        var response = await container.ReadItemAsync<ReconciliationJob>(id, new PartitionKey(id), cancellationToken: ct);
+        var response = await container.ReadItemAsync<ReconciliationJob>(id, new PartitionKey(tenantId), cancellationToken: ct);
         return response.Resource;
     }
 
-    public async Task<List<ReconciliationJob>> GetRecentAsync(int count = 20, CancellationToken ct = default)
+    public async Task<List<ReconciliationJob>> GetRecentAsync(string tenantId, int count = 20, CancellationToken ct = default)
     {
         var container = await _context.GetContainerAsync("reconciliation-jobs");
-        var query = container.GetItemLinqQueryable<ReconciliationJob>()
+        var query = container.GetItemLinqQueryable<ReconciliationJob>(
+                requestOptions: new QueryRequestOptions { PartitionKey = new PartitionKey(tenantId) })
+            .Where(j => j.TenantId == tenantId)
             .OrderByDescending(j => j.CreatedAt)
             .Take(count);
 
@@ -46,13 +48,13 @@ public class JobRepository : IJobRepository
     public async Task CreateAsync(ReconciliationJob job, CancellationToken ct = default)
     {
         var container = await _context.GetContainerAsync("reconciliation-jobs");
-        await container.CreateItemAsync(job, new PartitionKey(job.Id), cancellationToken: ct);
+        await container.CreateItemAsync(job, new PartitionKey(job.TenantId), cancellationToken: ct);
     }
 
     public async Task UpdateAsync(ReconciliationJob job, CancellationToken ct = default)
     {
         job.UpdatedAt = DateTime.UtcNow;
         var container = await _context.GetContainerAsync("reconciliation-jobs");
-        await container.UpsertItemAsync(job, new PartitionKey(job.Id), cancellationToken: ct);
+        await container.UpsertItemAsync(job, new PartitionKey(job.TenantId), cancellationToken: ct);
     }
 }
